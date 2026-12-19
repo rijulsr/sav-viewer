@@ -1,5 +1,5 @@
 """Statistical procedures. Each takes (engine, command-body, output-block) and adds
-SPSS-style tables / charts to the block. All respect filter, split file and
+tables / charts to the block. All respect filter, split file and
 user-missing values."""
 
 import itertools
@@ -128,8 +128,8 @@ def percentile(x, p):
 
 def lilliefors(x):
     """Kolmogorov-Smirnov normality test with mean/SD estimated from the data and the
-    Lilliefors significance correction (Dallal-Wilkinson approximation), as SPSS reports it.
-    Significance above .200 is reported as .200, a lower bound - same as SPSS."""
+    Lilliefors significance correction (Dallal-Wilkinson approximation).
+    Significance above .200 is reported as .200, a lower bound."""
     x = np.sort(np.asarray(x, dtype=float))
     x = x[~np.isnan(x)]
     n = len(x)
@@ -409,7 +409,7 @@ def examine(eng, rest, b):
                     ["a. Significance with the Lilliefors correction."] +
                     (["*. Lower bound: the true significance is at least this value."] if lower else []),
                     stub=1 + len(fstub))
-    # move tables before charts, as SPSS does
+    # move tables before charts
     b.items.sort(key=lambda it: 0 if it.kind == "table" else 1)
 
 

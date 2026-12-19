@@ -1,4 +1,4 @@
-"""Dialogs for batch 4 of the SPSS Algorithms guide (stats5 / stats6): BOOTSTRAP, META-ANALYSIS
+"""Dialogs for batch 4 of the procedures (stats5 / stats6): BOOTSTRAP, META-ANALYSIS
 (continuous, binary, regression), MEDIATE, HILOGLINEAR, GENLOG, CORRESPONDENCE and CTABLES."""
 
 from .dialogs import J, ProcDialog, assemble, need

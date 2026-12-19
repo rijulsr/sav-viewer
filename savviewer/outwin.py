@@ -584,7 +584,7 @@ class SyntaxWindow(tk.Toplevel):
         self.path = None
 
     def open(self):
-        p = filedialog.askopenfilename(parent=self, filetypes=[("SPSS syntax", "*.sps"),
+        p = filedialog.askopenfilename(parent=self, filetypes=[("Syntax files", "*.sps"),
                                                                 ("Text", "*.txt"), ("All", "*.*")])
         if p:
             raw = Path(p).read_bytes()
@@ -603,7 +603,7 @@ class SyntaxWindow(tk.Toplevel):
     def save(self, ask=False):
         if ask or not self.path:
             p = filedialog.asksaveasfilename(parent=self, defaultextension=".sps",
-                                             filetypes=[("SPSS syntax", "*.sps")])
+                                             filetypes=[("Syntax files", "*.sps")])
             if not p:
                 return
             self.path = p

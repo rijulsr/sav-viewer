@@ -1,4 +1,4 @@
-"""Batch 5 (part 2) of the IBM SPSS Statistics Algorithms guide:
+"""Batch 5 (part 2) procedures:
 VARCOMP (variance components by MINQUE(0)/(1), ML, REML and ANOVA Type I / III),
 MULTIPLE IMPUTATION (fully conditional specification and monotone methods with linear
 regression, predictive mean matching and logistic regression models) and pooling of any

@@ -1,4 +1,4 @@
-"""SPSS command syntax: splitting, parsing helpers, data-transformation commands and
+"""Command syntax: splitting, parsing helpers, data-transformation commands and
 the dispatcher. Every dialog builds syntax and runs it through Engine.run()."""
 
 import re

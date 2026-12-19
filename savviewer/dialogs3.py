@@ -1,5 +1,5 @@
-"""Dialogs for batch 2 of the SPSS Algorithms guide (stats3, stats_mv, stats_ts).
-Each builds SPSS syntax with ProcDialog, so OK runs it and Paste sends it to the Syntax Editor."""
+"""Dialogs for batch 2 of the procedures (stats3, stats_mv, stats_ts).
+Each builds command syntax with ProcDialog, so OK runs it and Paste sends it to the Syntax Editor."""
 
 import re
 

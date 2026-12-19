@@ -1,4 +1,4 @@
-"""Batch 4 (part 2) of the IBM SPSS Statistics Algorithms guide:
+"""Batch 4 (part 2) procedures:
 HILOGLINEAR (hierarchical loglinear models by iterative proportional fitting, K-way tests, partial
 associations, backward elimination), GENLOG (Poisson and multinomial loglinear and logit models),
 CORRESPONDENCE (simple correspondence analysis) and CTABLES (custom tables, a practical subset)."""
@@ -192,7 +192,7 @@ def hiloglinear(eng, rest, b):
             df = int(np.prod(shape)) - _npar(terms, shape)
             return mm, lr, pe, df, it
         saturated = is_sat(design)
-        # K-way tests (as SPSS: based on the observed table)
+        # K-way tests (based on the observed table)
         rows_h, rows_k = [], []
         kres = []
         for k in range(1, q + 1):

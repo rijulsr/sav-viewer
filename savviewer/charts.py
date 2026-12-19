@@ -102,7 +102,7 @@ def render(spec, size=(6.4, 4.3)):
     elif t == "qq":
         vals = np.sort(np.asarray(spec["values"], float))
         n = len(vals)
-        p = (np.arange(1, n + 1) - 0.375) / (n + 0.25)       # Blom, as SPSS
+        p = (np.arange(1, n + 1) - 0.375) / (n + 0.25)       # Blom plotting positions
         expected = stats.norm.ppf(p)
         ax.scatter(vals, expected, s=14, color=color)
         if n > 1 and vals.std() > 0:

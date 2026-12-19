@@ -1,4 +1,4 @@
-"""Time series procedures from the IBM SPSS Statistics Algorithms guide:
+"""Time series procedures:
 ACF, PACF, CCF, SEASON, EXSMOOTH and ARIMA. Series are taken in file order
 (after filter / split file); the first case is season 1 of the first cycle."""
 
@@ -30,7 +30,7 @@ def _series_vars(eng, d):
 
 
 def _prep(x, d, period):
-    """Apply /LN, /DIFF, /SDIFF transforms as SPSS ACF/CCF/ARIMA do."""
+    """Apply /LN, /DIFF, /SDIFF transforms as ACF/CCF/ARIMA do."""
     note = []
     if "LN" in d:
         if (x <= 0).any():
@@ -55,7 +55,7 @@ def _prep(x, d, period):
 def _clean_series(ds, v, g):
     s = ds.numeric(v, g)
     x = s.to_numpy(float)
-    # SPSS: leading/trailing missing dropped; embedded missing -> error (we drop with a note)
+    # leading/trailing missing values are dropped; embedded ones are skipped with a note
     ok = ~np.isnan(x)
     if not ok.any():
         return np.array([]), False
@@ -112,7 +112,7 @@ def acf(eng, rest, b, partial_only=False):
             r = acf_values(x, K)
             notes = [f"Series: {ds.var_label(v)}" + (f" — transformed: {', '.join(note)}" if note else "")]
             if emb:
-                notes.append("Embedded missing values were skipped; SPSS would stop or need RMV first.")
+                notes.append("Embedded missing values were skipped. To fill them in instead, use Transform > Replace missing values first.")
             if want_acf:
                 if serr == "MA":
                     se = np.sqrt((1 + 2 * np.concatenate([[0], np.cumsum(r[:-1] ** 2)])) / n)
@@ -184,7 +184,7 @@ def ccf(eng, rest, b):
 
 # ================================================================ SEASON
 def season_factors(x, p, model="MULTIPLICATIVE", ma=None):
-    """SPSS SEASON: returns (SAF per season [1..p], SAS, STC, ERR). SAF is a ratio (not %) for
+    """SEASON: returns (SAF per season [1..p], SAS, STC, ERR). SAF is a ratio (not %) for
     the multiplicative model."""
     x = np.asarray(x, float)
     n = len(x)
@@ -274,7 +274,7 @@ def season(eng, rest, b):
 
 # ================================================================ EXSMOOTH
 def _exs_run(x, model, p, a, gm, dl, ph, I0):
-    """Return (SSE, one-step fits Xhat_{t-1} for t=1..n) for an SPSS EXSMOOTH model."""
+    """Return (SSE, one-step fits Xhat_{t-1} for t=1..n) for an EXSMOOTH model."""
     n = len(x)
     tr, se = model[0], model[1]
     seasonal = se in "AM"
@@ -392,7 +392,7 @@ def exsmooth(eng, rest, b):
             rows += [["Sum of Squared Errors", f(sse, 4)], ["Root mean squared error", f(math.sqrt(sse / len(x)), 4)]]
             b.table(T(f"Exponential Smoothing — {ds.var_label(v)}", desc), ["Parameter", "Value"], rows,
                     [f"Model {model}: {full_name}." + (f" Period {p}." if seasonal else ""),
-                     "Initial values follow the SPSS EXSMOOTH algorithm (seasonal factors from SEASON)."])
+                     "Initial values follow the standard EXSMOOTH initialisation (seasonal factors from SEASON)."])
             if len(results) > 1:
                 b.table(T("Smallest Sums of Squared Errors", desc), names + ["SSE"],
                         [[f(vv, 3) for vv in [c[0]] + ([c[1]] if model[0] != "N" else []) + ([c[2]] if seasonal else []) +
@@ -500,7 +500,7 @@ def arima(eng, rest, b):
             Th = par[i:i + Q_]
             i += Q_
             mu = par[i] if const else 0.0
-            # SPSS convention: (1 - phi B)(1 - Phi B^s) w = (1 - th B)(1 - Th B^s) a
+            # sign convention: (1 - phi B)(1 - Phi B^s) w = (1 - th B)(1 - Th B^s) a
             arp = np.r_[1, -phi]
             sar = np.zeros(P_ * s + 1)
             sar[0] = 1
@@ -567,7 +567,7 @@ def arima(eng, rest, b):
         b.table(T(f"Parameter Estimates — ARIMA({p_},{d_},{q_})" + (f"({P_},{D_},{Q_}){s}" if any(PDQ) else ""), desc),
                 ["", "Estimates", "Std Error", "T", "Approx Sig"], rows,
                 [f"Dependent: {ds.var_label(dep)}" + (" (natural log)" if logt else "") +
-                 ". Melard-type exact maximum likelihood (Kalman filter). MA terms use the SPSS sign convention "
+                 ". Melard-type exact maximum likelihood (Kalman filter). MA terms use the sign convention "
                  "(1 - θB).", "CONSTANT is the mean of the differenced series."] +
                 (["Warning: an MA estimate is at the invertibility boundary (a unit root); the series may be "
                   "over-differenced, and standard errors are unreliable."] if boundary else []))

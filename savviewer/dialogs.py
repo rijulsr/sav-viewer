@@ -1,5 +1,5 @@
-"""Dialog boxes. Procedure dialogs build SPSS syntax; OK runs it, Paste sends it to the
-Syntax Editor - the same workflow as SPSS."""
+"""Dialog boxes. Procedure dialogs build command syntax; OK runs it, Paste sends it to the
+Syntax Editor."""
 
 import tkinter as tk
 from tkinter import messagebox, ttk
@@ -603,8 +603,8 @@ def np_ks(app):
     ProcDialog(app, "One-Sample Kolmogorov-Smirnov Test",
                [dict(key="vars", label="Test Variable List:", numeric=True, height=8)],
                [("note", "Tests whether each variable is normally distributed. Mean and SD are "
-                         "estimated from the data, so the Lilliefors significance correction is used "
-                         "(as in SPSS). Significance above .200 is shown as .200, a lower bound.")], build)
+                         "estimated from the data, so the Lilliefors significance correction is used. "
+                         "Significance above .200 is shown as .200, a lower bound.")], build)
 
 
 def np_two_indep(app):
@@ -1136,7 +1136,7 @@ def date_wizard(app):
                 ("check", "sub", "Subtract the duration", False),
                 ("combo", "part", "Part to extract:", list(parts), "Year"),
                 ("entry", "name", "Result variable name:", "", 18), ("entry", "label", "Label:", "", 30),
-                ("note", "Differences are truncated to whole units, like SPSS DATEDIFF.")], build)
+                ("note", "Differences count completed units only (truncated, not rounded).")], build)
 
 
 # ======================================================================== Data

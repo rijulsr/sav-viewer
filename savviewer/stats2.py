@@ -1,4 +1,4 @@
-"""Additional procedures from the IBM SPSS Statistics Algorithms guide:
+"""Additional procedures:
 ROC, KM, COXREG, PARTIAL CORR, RANK, agreement statistics (kappa, weighted kappa,
 Fleiss' kappa, ICC), FACTOR, UNIANOVA, QUICK CLUSTER, CLUSTER, DISCRIMINANT,
 CURVEFIT, POWER, extra NPAR TESTS, RMV and CREATE.
@@ -64,7 +64,7 @@ def _status_spec(eng, text):
 
 
 def _design(ds, data, preds, cats):
-    """Indicator coding (last category = reference, as SPSS). Returns X, names, codings,
+    """Indicator coding (last category = reference). Returns X, names, codings,
     and term -> column indices."""
     cols, names, codes, terms = [], [], [], {}
     for p in preds:
@@ -1467,7 +1467,7 @@ def cluster(eng, rest, b):
                 [f"a. {'Squared ' if measure == 'SEUCLID' else ''}{'Euclidean' if 'EUCLID' in measure else measure.title()} "
                  f"Distance used" + (", variables standardized to Z scores" if std else "")], stub=0)
         if "SCHEDULE" in prints:
-            # SPSS names a cluster by its smallest member case
+            # a cluster is named by its smallest member case
             member = {i: [i] for i in range(n)}
             rep = {i: i for i in range(n)}
             last_stage = {}
@@ -1736,7 +1736,7 @@ def curvefit(eng, rest, b):
                     ["Equation", "R Square", "F", "df1", "df2", "Sig.", "Constant", "b1", "b2", "b3"], rows,
                     [f"The independent variable is {ds.var_label(xv)}.",
                      "Compound: y = b0·b1^x; Power: y = b0·x^b1; S: y = exp(b0 + b1/x); Growth: y = exp(b0 + b1·x); "
-                     "Exponential: y = b0·exp(b1·x). R Square for these is on the log scale, as in SPSS."])
+                     "Exponential: y = b0·exp(b1·x). R Square for these is on the log scale."])
             if plot and n:
                 b.chart({"type": "lines", "points": [x.tolist(), y.tolist()], "series": fits,
                          "title": T(ds.var_label(dep), desc), "xlabel": ds.var_label(xv), "ylabel": ds.var_label(dep)})

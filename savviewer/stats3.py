@@ -1,4 +1,4 @@
-"""Batch 2 of the IBM SPSS Statistics Algorithms guide:
+"""Batch 2 procedures:
 SURVIVAL (life tables), PPLOT, PLUM, NOMREG, GENLIN, GLM multivariate / repeated measures,
 MIXED, ACF / PACF / CCF, EXSMOOTH, SEASON and ARIMA.
 Each procedure takes (engine, command-body, output-block), like those in stats.py."""
@@ -35,9 +35,9 @@ def _main_vars(eng, text):
 
 
 def _ind_design(data, facs, covs, levs, intercept=True, terms=None):
-    """Indicator (dummy) coding with the LAST level redundant, as SPSS GLM-type procedures.
+    """Indicator (dummy) coding with the LAST level redundant, as in GLM-type procedures.
     Returns X (without redundant columns), parameter names, term -> columns and the list of
-    full parameter names with a 'redundant' flag (for SPSS-style parameter tables)."""
+    full parameter names with a 'redundant' flag (for parameter tables)."""
     n = len(data)
     terms = terms or [(v,) for v in facs] + [(c,) for c in covs]
     cols, names, tcols, full = [], [], {}, []
@@ -142,7 +142,7 @@ def survival(eng, rest, b):
                 hz.append(hazard)
                 dn.append(dens)
                 S = S_end
-            # median survival time (linear interpolation, SPSS life-table rule)
+            # median survival time (linear interpolation, life-table rule)
             med = float("nan")
             Ss = [1.0] + [float(r[7]) for r in rows]
             for j in range(len(rows)):
@@ -183,7 +183,7 @@ def survival(eng, rest, b):
 
 
 def _gehan(t, e, grp, levs):
-    """Gehan generalized Wilcoxon for k groups (Lee-Desu form used by SPSS SURVIVAL)."""
+    """Gehan generalized Wilcoxon for k groups (Lee-Desu form, used by SURVIVAL)."""
     n = len(t)
     U = np.zeros(n)
     for i in range(n):
@@ -323,7 +323,7 @@ def _model_data(eng, ds, g, dep, facs, covs, numeric_dep=False):
 
 
 def _labels(ds, full):
-    """Replace raw variable names in design labels with SPSS-style [var=label]."""
+    """Replace raw variable names in design labels with [var=label]."""
     out = []
     for lab, red, col in full:
         def rep(m):
@@ -740,7 +740,7 @@ def genlin(eng, rest, b):
                 b.text("Error", "A binomial model needs a dependent with exactly two categories.")
                 continue
             refv = ylev[0] if yref == "FIRST" else ylev[-1]
-            # SPSS: probability modelled is for the non-reference category; default REFERENCE=LAST
+            # the probability modelled is for the non-reference category; default REFERENCE=LAST
             y = (data[dep] != refv).astype(float).to_numpy()
             event = [l for l in ylev if l != refv][0]
         else:
@@ -836,7 +836,7 @@ def genlin(eng, rest, b):
                     [[f(lr, 3), fi(p - 1), fp(st.chi2.sf(lr, p - 1))]],
                     ["a. Compares the fitted model against the intercept-only model."], stub=0)
         # Type III Wald tests (dummy coding => test on contrasts via term columns of the
-        # sum-to-zero equivalent is complex; SPSS GENLIN uses Type III Wald from L-matrices.
+        # sum-to-zero equivalent is complex; GENLIN uses Type III Wald tests from L-matrices.
         # For main-effects models, dropping a term's columns gives the same hypothesis.)
         rows = []
         if intercept:

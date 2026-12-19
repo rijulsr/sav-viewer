@@ -1,4 +1,4 @@
-"""Dataset model: data + SPSS-style variable dictionary, file I/O, missing values."""
+"""Dataset model: data + variable dictionary (labels, value labels, measures), file I/O, missing values."""
 
 import copy
 import math
@@ -21,9 +21,9 @@ OPTIONS = {"var_display": "labels",   # labels | names | both
            "val_display": "labels"}   # labels | values | both
 
 OPEN_TYPES = [("All supported", "*.sav *.zsav *.por *.csv *.txt *.dat *.tsv *.xlsx *.xls *.dta"),
-              ("SPSS data", "*.sav *.zsav *.por"), ("Excel", "*.xlsx *.xls"),
+              ("Statistics data", "*.sav *.zsav *.por"), ("Excel", "*.xlsx *.xls"),
               ("Text / CSV", "*.csv *.txt *.dat *.tsv"), ("Stata", "*.dta"), ("All files", "*.*")]
-SAVE_TYPES = [("SPSS data", "*.sav"), ("Compressed SPSS", "*.zsav"), ("Excel", "*.xlsx"),
+SAVE_TYPES = [("Statistics data", "*.sav"), ("Compressed statistics data", "*.zsav"), ("Excel", "*.xlsx"),
               ("CSV", "*.csv")]
 
 
@@ -326,7 +326,7 @@ class Dataset:
         return self.df.loc[self.active_mask()]
 
     def case_weights(self, df=None):
-        """Usable case weights: missing, zero and negative weights count as 0 (SPSS rule)."""
+        """Usable case weights: missing, zero and negative weights count as 0."""
         d = self.df if df is None else df
         if not self.weight_var or self.weight_var not in d:
             return pd.Series(1.0, index=d.index)

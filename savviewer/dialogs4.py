@@ -1,4 +1,4 @@
-"""Dialogs for batch 3 of the SPSS Algorithms guide (stats4): MVA, PROBIT, WLS, 2SLS,
+"""Dialogs for batch 3 of the procedures (stats4): MVA, PROBIT, WLS, 2SLS,
 QUANTILE REGRESSION, RATIO STATISTICS and SPCHART."""
 
 from .dialogs import J, ProcDialog, assemble, need

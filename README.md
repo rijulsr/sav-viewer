@@ -2,7 +2,7 @@
 
 A small, local desktop data editor and statistics tool written in Python. It opens and saves
 `.sav`, `.zsav` and `.por` data files, as well as Excel, CSV and Stata files. It runs analyses
-from menus and dialogs or from a command syntax that is compatible with SPSS-style syntax.
+from menus and dialogs or from a built-in command syntax (scripts are saved as `.sps` files).
 Everything runs on your own computer; the program makes no network connections.
 
 ## Features
@@ -68,12 +68,12 @@ Cross-check results that matter with a second tool.
 
 ## How this project was made
 
-- **Independent implementation.** No code, binaries, output or sample data from IBM SPSS
-  Statistics were used. Compatibility with the `.sav` file format comes from the open-source
-  ReadStat library, through pyreadstat. Command-syntax compatibility covers the command language
-  only, not any IBM text.
-- **Sources.** The algorithms follow public documentation and textbooks. IBM's documents are
-  cited by title where relevant, but are not copied or redistributed here.
+- **Independent implementation.** No code, binaries, output or sample data from any commercial
+  statistics package were used. Compatibility with the `.sav` file format comes from the open-source
+  ReadStat library, through pyreadstat. The command syntax is an independent
+  implementation; no third-party documentation text is reproduced.
+- **Sources.** The algorithms follow public documentation and textbooks, which are not copied or
+  redistributed here.
 - **AI assistance.** Much of the code was written with the help of an AI coding assistant
   (Claude, by Anthropic) and reviewed and tested by the maintainers.
 

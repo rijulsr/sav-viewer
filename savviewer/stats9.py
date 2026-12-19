@@ -1,4 +1,4 @@
-"""Batch 6 of the IBM SPSS Statistics Algorithms guide:
+"""Batch 6 procedures:
 ROC ANALYSIS (areas under ROC curves with comparison of two areas for independent groups or paired
 test variables, Gini index, K-S statistic, ROC and precision-recall curves) and the regression
 method of MVA (regression-estimated missing values, means, covariances and correlations).

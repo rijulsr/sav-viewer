@@ -16,8 +16,7 @@ data/
 *.pdf
 
 # ---- Third-party documents --------------------------------------------------
-# IBM manuals and guides are IBM copyright; link to them instead of copying.
-IBM_*.pdf
+# Third-party manuals are copyrighted (also covered by *.pdf above); link to them instead.
 
 # ---- Per-user and machine-specific files ----------------------------------
 settings.json

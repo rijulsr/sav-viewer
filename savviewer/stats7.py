@@ -1,4 +1,4 @@
-"""Batch 5 (part 1) of the IBM SPSS Statistics Algorithms guide:
+"""Batch 5 (part 1) procedures:
 NLR / CNLR (nonlinear regression, unconstrained and constrained, bootstrap standard errors),
 SPECTRA (periodogram, spectral density, cross-spectral analysis), PROXIMITIES (distance and
 similarity matrices for interval, count and binary data), OPTIMAL BINNING (MDLP supervised

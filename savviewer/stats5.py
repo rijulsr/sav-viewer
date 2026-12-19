@@ -1,4 +1,4 @@
-"""Batch 4 (part 1) of the IBM SPSS Statistics Algorithms guide:
+"""Batch 4 (part 1) procedures:
 BOOTSTRAP (case / stratified resampling, percentile and BCa intervals, wrapped around the next
 procedure), META CONTINUOUS / META BINARY / META REGRESSION (fixed and random effects, seven
 tau-squared estimators, Knapp-Hartung, heterogeneity statistics, forest plots) and MEDIATE

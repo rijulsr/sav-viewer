@@ -1,7 +1,7 @@
-"""Evaluator for SPSS transformation expressions (COMPUTE, IF, SELECT IF, ...).
+"""Evaluator for transformation expressions (COMPUTE, IF, SELECT IF, ...).
 
 Parses the expression itself (no Python eval) and works on whole columns at once.
-Logical results are 1 / 0 / missing, as in SPSS.
+Logical results are 1 / 0 / missing.
 """
 
 import re

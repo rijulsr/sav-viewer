@@ -33,7 +33,7 @@ if ($Remove) {
     Write-Host "SAV Viewer registered for $($exts -join ', ')."
 }
 
-# Another app (e.g. SPSS) chosen via 'Always use this app' overrides the above.
+# Another statistics program chosen via 'Always use this app' overrides the above.
 foreach ($e in $exts) {
     $uc = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\$e\UserChoice"
     $p  = (Get-ItemProperty $uc -ErrorAction SilentlyContinue).ProgId

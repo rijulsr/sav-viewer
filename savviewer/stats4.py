@@ -1,4 +1,4 @@
-"""Batch 3 of the IBM SPSS Statistics Algorithms guide:
+"""Batch 3 procedures:
 MVA (missing value analysis, EM, Little's MCAR test), PROBIT, WLS, 2SLS, QUANTILE REGRESSION,
 RATIO STATISTICS and SPCHART (Shewhart control charts and capability indices).
 Each procedure takes (engine, command-body, output-block), like those in stats.py."""
@@ -1104,7 +1104,7 @@ def spchart(eng, rest, b):
 
 # ================================================================ MVA
 def _em(X, tol=1e-4, maxit=25):
-    """EM estimates of mean and covariance (REML denominator n-1, as SPSS MVA).
+    """EM estimates of mean and covariance (REML denominator n-1).
     Returns (mu, C, filled X, iterations, converged)."""
     n, p = X.shape
     miss = np.isnan(X)

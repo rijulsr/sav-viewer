@@ -1,18 +1,17 @@
-# SAV Viewer — coverage of the IBM SPSS Statistics Algorithms guide
+# SAV Viewer — procedure and algorithm coverage
 
-The guide (1,460 pages) documents about 150 procedures across SPSS Base and all its add-on modules.
-This file tracks which ones SAV Viewer implements. Results are checked against SciPy, statsmodels,
+This file tracks which statistical procedures SAV Viewer implements, measured against a published
+1,460-page algorithms reference for about 150 procedures ("the reference" below). Results are checked against SciPy, statsmodels,
 scikit-learn, lifelines and pingouin.
 
-The guide is cited by title only; none of its text is reproduced here, and it is not part of this
-repository.
+None of the reference's text is reproduced here, and it is not part of this repository.
 
-Known convention differences (all follow the SPSS guide, not the reference library):
-Hotelling's trace F uses the guide's approximation (statsmodels uses McKeon's); ARIMA standard errors come
+Known convention differences (SAV Viewer follows the reference, not the comparison library):
+Hotelling's trace F uses the reference's approximation (statsmodels uses McKeon's); ARIMA standard errors come
 from the observed Hessian (statsmodels' default `oim` uses Harvey's analytic information); MIXED Satterthwaite
 df use the observed Hessian, so a balanced between-subject test can show e.g. 238.014 instead of exactly 238.
-EM in MVA starts from the guide's diagonal matrix but tests convergence on every covariance element and the means
-(the guide's diagonal-only test stops after one pass from that start). Quantile regression is solved exactly by
+EM in MVA starts from the reference's diagonal matrix but tests convergence on every covariance element and the means
+(the reference's diagonal-only test stops after one pass from that start). Quantile regression is solved exactly by
 linear programming; statsmodels' iterative QuantReg can land on a slightly different coefficient set with the same
 or larger objective. Control-chart constants d2, d3 and c4 are computed exactly, so limits differ in the 4th digit from
 tables that round them (A2 = 0.577, D4 = 2.114, 2.66 for individuals).
@@ -21,17 +20,17 @@ mixed_anova (which weights by group size).
 Hedges' g uses the exact bias factor J and Var(g) = J²·Var(d) (statsmodels uses the 1 − 3/(4n − 9) approximation
 and an n − 3.94 denominator, so its g and weights differ in the 3rd–4th digit). BCa bootstrap intervals use the
 jackknife (up to 1,500 cases; above that, percentile intervals are shown with a note).
-The guide's SPECTRA chapter stops after its first page, so window weights follow the standard definitions: Daniell is a
+The reference's SPECTRA chapter stops after its first page, so window weights follow the standard definitions: Daniell is a
 moving average of the periodogram; Tukey-Hamming, Tukey, Parzen and Bartlett use the spectral window of their lag window
 (truncation = span / 2), evaluated at the Fourier frequencies and normalised to sum to one. NLR uses MINPACK's
-Levenberg-Marquardt (as the guide); CNLR uses sequential quadratic programming (SLSQP) instead of NPSOL, which reaches
+Levenberg-Marquardt (as the reference); CNLR uses sequential quadratic programming (SLSQP) instead of NPSOL, which reaches
 the same constrained optimum. VARCOMP Type I ANOVA enters fixed terms before random terms. MIPOOL pools the values as
 displayed in each table (3–4 decimals), so pooled degrees of freedom can differ slightly from full-precision values.
 GENLOG multinomial and logit models are fitted as Poisson models that include the fixed margins (this gives the
 multinomial estimates and covariances); the normalizing constants are shown without standard errors, and the model
-df of the analysis of dispersion follows the guide (f = parameters minus the dependent-only columns). ROC ANALYSIS
+df of the analysis of dispersion follows the reference (f = parameters minus the dependent-only columns). ROC ANALYSIS
 precision-recall curves join the points with straight lines (no interpolation). MVA regression uses pairwise means and
-covariances, as the guide says; NPREDICTORS defaults to all other variables from syntax and to 4 in the dialog.
+covariances, as the reference says; NPREDICTORS defaults to all other variables from syntax and to 4 in the dialog.
 
 ## Implemented
 
@@ -48,7 +47,7 @@ covariances, as the guide says; NPREDICTORS defaults to all other variables from
 | RELIABILITY — alpha; **ICC (one-way, two-way mixed/random, consistency/absolute), Fleiss' kappa** | extended in batch 1 | Analyze > Scale |
 | **WEIGHTED KAPPA** (linear, quadratic) | batch 1 | Analyze > Scale > Weighted kappa |
 | **FACTOR** (PC, PAF, varimax, KMO/Bartlett, scree, saved scores) | batch 1 | Analyze > Dimension reduction |
-| **QUICK CLUSTER** (SPSS initial-centre algorithm), **CLUSTER** (hierarchical, schedule, dendrogram) | batch 1 | Analyze > Classify |
+| **QUICK CLUSTER** (standard initial-centre algorithm), **CLUSTER** (hierarchical, schedule, dendrogram) | batch 1 | Analyze > Classify |
 | **DISCRIMINANT** (Wilks, Box's M, canonical functions, Fisher coefficients, classification) | batch 1 | Analyze > Classify |
 | **KM** (Kaplan-Meier, log-rank/Breslow/Tarone-Ware, strata, pairwise, plots) | batch 1 | Analyze > Survival |
 | **COXREG** (Breslow ties, categorical covariates, strata, survival/hazard plots) | batch 1 | Analyze > Survival |
@@ -70,7 +69,7 @@ covariances, as the guide says; NPREDICTORS defaults to all other variables from
 | **SURVIVAL** life tables (hazard, density, SEs, median, Wilcoxon-Gehan comparison, plots) | batch 2 | Analyze > Survival > Life tables |
 | **ACF / PACF** (independence or Bartlett SE, Box-Ljung), **CCF** | batch 2 | Analyze > Forecasting |
 | **SEASON** (multiplicative / additive; saves ERR, SAS, SAF, STC) | batch 2 | Analyze > Forecasting |
-| **EXSMOOTH** (all 12 models NN…DM with SPSS initial values; grid search) | batch 2 | Analyze > Forecasting |
+| **EXSMOOTH** (all 12 models NN…DM with standard initial values; grid search) | batch 2 | Analyze > Forecasting |
 | **ARIMA** (p,d,q)(sp,sd,sq) with constant and log option; exact maximum likelihood; saves FIT, ERR, LCL, UCL, SEP | batch 2 | Analyze > Forecasting |
 | **MVA** missing value analysis (univariate statistics and extremes, separate-variance t tests, tabulated patterns, listwise / pairwise / EM estimates, Little's MCAR test, save EM-imputed values; batch 6: regression method with forward-stepwise predictors and residual / normal / t / no error term, save regression-imputed values) | batch 3, 6 | Analyze > Missing value analysis |
 | **PROBIT** (probit / logit, log10 or ln dose, grouping factor, natural response fixed or estimated, Pearson and parallelism tests, Fieller fiducial limits, relative median potency) | batch 3 | Analyze > Regression > Probit |
@@ -99,7 +98,7 @@ covariances, as the guide says; NPREDICTORS defaults to all other variables from
 
 ## Planned next (feasible in this app)
 
-Every procedure in the guide outside the add-on modules listed below is now covered.
+Every procedure in the reference outside the add-on modules listed below is now covered.
 
 ## Out of scope for now (large add-on modules)
 

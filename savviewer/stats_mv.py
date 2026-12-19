@@ -1,5 +1,4 @@
-"""GLM multivariate (MANOVA) and repeated measures, and MIXED (linear mixed models),
-from the IBM SPSS Statistics Algorithms guide."""
+"""GLM multivariate (MANOVA) and repeated measures, and MIXED (linear mixed models)."""
 
 import itertools
 import math
@@ -40,7 +39,7 @@ def _sscp_resid(X, Y):
 
 
 def _mv_tests(H, E, dfh, dfe):
-    """Pillai, Wilks, Hotelling, Roy with the SPSS F approximations."""
+    """Pillai, Wilks, Hotelling, Roy with the standard F approximations."""
     p = H.shape[0]
     ev = np.sort(np.clip(np.real(np.linalg.eigvals(np.linalg.solve(E, H))), 0, None))[::-1]
     s = max(1, min(p, dfh))

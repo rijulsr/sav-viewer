@@ -1,5 +1,5 @@
-"""Dialogs for the procedures added from the SPSS Algorithms guide (stats2.py).
-Each builds SPSS syntax with ProcDialog, so OK runs it and Paste sends it to the Syntax Editor."""
+"""Dialogs for the second set of procedures (stats2.py).
+Each builds command syntax with ProcDialog, so OK runs it and Paste sends it to the Syntax Editor."""
 
 from .dialogs import J, ProcDialog, assemble, fmt_input, need
 
@@ -257,7 +257,7 @@ def coxreg(app):
                 ("entry", "ci", "CI for exp(B) (%):", "95", 5),
                 ("section", "Plots (at covariate means)"), ("check", "psurv", "Survival", False),
                 ("check", "phaz", "Hazard", False), ("check", "poms", "One minus survival", False),
-                ("note", "Ties handled by the Breslow method, as in SPSS. Categorical covariates use indicator "
+                ("note", "Ties handled by the Breslow method. Categorical covariates use indicator "
                          "coding with the last category as reference.")], build)
 
 

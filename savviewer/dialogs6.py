@@ -1,4 +1,4 @@
-"""Dialogs for batch 5 of the SPSS Algorithms guide (stats7 / stats8): NLR / CNLR, SPECTRA,
+"""Dialogs for batch 5 of the procedures (stats7 / stats8): NLR / CNLR, SPECTRA,
 PROXIMITIES, OPTIMAL BINNING, DCOR, VARCOMP, MULTIPLE IMPUTATION, MIPOOL and extra POWER tests."""
 
 from .dialogs import J, ProcDialog, assemble, need
