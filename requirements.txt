@@ -1,0 +1,7 @@
+pyreadstat
+pandas
+numpy
+scipy
+matplotlib
+openpyxl
+python-docx

@@ -1,0 +1,34 @@
+# ---- Never publish data ---------------------------------------------------
+# Real datasets can contain personal, clinical or genetic information.
+Data/
+data/
+*.sav
+*.zsav
+*.por
+*.sas7bdat
+*.dta
+*.xlsx
+*.xls
+*.csv
+# Output exports
+*.spv
+*.docx
+*.pdf
+
+# ---- Third-party documents --------------------------------------------------
+# IBM manuals and guides are IBM copyright; link to them instead of copying.
+IBM_*.pdf
+
+# ---- Per-user and machine-specific files ----------------------------------
+settings.json
+*.lnk
+
+# ---- Python -----------------------------------------------------------------
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/

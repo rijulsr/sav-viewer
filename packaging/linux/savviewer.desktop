@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=SAV Viewer
+GenericName=Statistics Data Editor
+Comment=View, edit and analyse .sav statistics data files
+Exec=savviewer %f
+Icon=savviewer
+Terminal=false
+Categories=Office;Science;Math;DataVisualization;
+MimeType=application/x-spss-sav;application/x-spss-por;
+Keywords=statistics;sav;zsav;por;data;analysis;
+StartupWMClass=SAVViewer

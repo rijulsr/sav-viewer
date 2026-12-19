@@ -1,0 +1,74 @@
+# Builds SAV Viewer installers for Windows, macOS and Linux on GitHub's machines.
+# Run it from the Actions tab ("Run workflow"), or push a tag like v1.0.0 to also create a
+# DRAFT release with all installers attached (review it, then press Publish).
+name: Build installers
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, kind: windows }
+          - { os: macos-15, kind: macos }          # Apple silicon (arm64)
+          - { os: macos-15-intel, kind: macos }    # Intel (x86_64)
+          - { os: ubuntu-22.04, kind: linux }      # oldest glibc we target: runs on Ubuntu 22.04+, Debian 12+, Fedora 36+
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+
+      - name: Install build dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pyinstaller
+
+      - name: Build (Windows)
+        if: matrix.kind == 'windows'
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+          ./packaging/build_windows.ps1 -Python python
+
+      - name: Build (macOS)
+        if: matrix.kind == 'macos'
+        run: sh packaging/macos/build_macos.sh python
+
+      - name: Build (Linux)
+        if: matrix.kind == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb libxss1
+          xvfb-run -a sh packaging/linux/build_linux.sh python
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: installers-${{ matrix.os }}
+          path: dist/installers/*
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Collect installers and create a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh run download "${{ github.run_id }}" --dir artifacts
+          gh release create "${{ github.ref_name }}" artifacts/*/* --draft --generate-notes --title "SAV Viewer ${{ github.ref_name }}"

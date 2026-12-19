@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Data file types SAV Viewer opens. shared-mime-info usually defines these already; this only
+     makes sure the globs exist (including .zsav) on systems where it does not. -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-spss-sav">
+    <comment>Statistics data file</comment>
+    <glob pattern="*.sav"/>
+    <glob pattern="*.zsav"/>
+  </mime-type>
+  <mime-type type="application/x-spss-por">
+    <comment>Portable statistics data file</comment>
+    <glob pattern="*.por"/>
+  </mime-type>
+</mime-info>
