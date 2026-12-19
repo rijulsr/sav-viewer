@@ -26,9 +26,10 @@ Everything runs on your own computer; the program makes no network connections.
 
 ## Download and install
 
-**Go to the download page** (`docs/index.html`, published with GitHub Pages) and click the big
-button: it picks the right file for your computer. You can also take the files directly from the
-project's **Releases** page. No Python or other software is needed.
+**[Download SAV Viewer](https://rijulsr.github.io/sav-viewer/)**: the big button on that page picks
+the right file for your computer. All files are also on the
+[Releases page](https://github.com/rijulsr/sav-viewer/releases/latest). No Python or other
+software is needed.
 
 | Your computer | Download | Then |
 |---|---|---|
