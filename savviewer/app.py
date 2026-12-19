@@ -251,9 +251,7 @@ class App(tk.Tk):
                 f"SAV Viewer {__version__} — a small local data editor and statistics tool.\n\n"
                 "Reads .sav/.zsav/.por, Excel, CSV and Stata files. Built with Python, "
                 "pandas, pyreadstat, SciPy and matplotlib. Licensed under the Apache License 2.0; "
-                "provided as is, without warranty.\n\n"
-                "SPSS is a registered trademark of IBM Corp. SAV Viewer is an independent project, "
-                "not affiliated with or endorsed by IBM.", parent=self))])
+                "provided as is, without warranty.", parent=self))])
         self.config(menu=mb)
 
     def add_menu(self, mb, label, items):

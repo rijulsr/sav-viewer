@@ -73,6 +73,6 @@ if sys.platform == "darwin":
             "CFBundleVersion": VERSION,
             "CFBundleDocumentTypes": doc_types,
             "NSHighResolutionCapable": True,
-            "NSHumanReadableCopyright": "Apache License 2.0. SPSS is a trademark of IBM Corp.; not affiliated.",
+            "NSHumanReadableCopyright": "Free software under the Apache License 2.0.",
         },
     )
