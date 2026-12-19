@@ -24,72 +24,38 @@ Everything runs on your own computer; the program makes no network connections.
 - **Output Viewer** with tables and charts; export to HTML, Word, Excel, PDF or text.
 - **Syntax Editor** to run and save command files (`.sps`).
 
-## Install
+## Download and install
 
-Download the installer for your system from the project's **Releases** page. Python is not
-needed; everything the program uses is bundled.
+**Go to the download page** (`docs/index.html`, published with GitHub Pages) and click the big
+button: it picks the right file for your computer. You can also take the files directly from the
+project's **Releases** page. No Python or other software is needed.
 
-| System | File | How to install |
+| Your computer | Download | Then |
 |---|---|---|
-| Windows 10/11 (64-bit) | `SAVViewer-<version>-windows-x64-setup.exe` | Run it. Installs for your account without administrator rights, adds a Start menu entry and (optionally) opens `.sav`, `.zsav` and `.por` files with SAV Viewer. Remove it from *Settings → Apps*. |
-| macOS, Apple silicon | `SAVViewer-<version>-macos-arm64.dmg` | Open the disk image and drag **SAV Viewer** to *Applications*. |
-| macOS, Intel | `SAVViewer-<version>-macos-x86_64.dmg` | As above. |
-| Ubuntu, Debian, Mint | `savviewer_<version>_amd64.deb` | Double-click it, or `sudo apt install ./savviewer_<version>_amd64.deb`. Remove with `sudo apt remove savviewer`. |
-| Other Linux (x86_64) | `SAVViewer-<version>-linux-x86_64.tar.gz` | Extract it and run `./install.sh` (your account) or `sudo ./install.sh` (all users). `./uninstall.sh` removes it. |
+| Windows 10 or 11 | `SAVViewer-Windows-Setup.exe` | Open it and click *Next* until it finishes. |
+| Mac with an Apple chip (M1 or newer) | `SAVViewer-Mac-AppleSilicon.dmg` | Open it and drag **SAV Viewer** onto **Applications**. |
+| Mac with an Intel processor | `SAVViewer-Mac-Intel.dmg` | Same as above. |
+| Ubuntu, Debian, Linux Mint | `SAVViewer-Linux.deb` | Double-click it; your software centre installs it. |
+| Other Linux | `SAVViewer-Linux.AppImage` | Right-click → *Properties* → allow running it as a program, then double-click it. |
 
-The Linux builds need glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 36 or later).
+Not sure which Mac you have? Apple menu → *About This Mac*: "Chip: Apple M…" or "Processor: Intel".
 
-**First start of an unsigned build.** Release builds are not code-signed unless the project has
-signing certificates, so the system asks for confirmation once:
-- *Windows:* SmartScreen says "Windows protected your PC". Click **More info → Run anyway**.
-- *macOS:* the app "cannot be opened because Apple cannot check it". Open *System Settings →
-  Privacy & Security*, scroll down and click **Open Anyway** next to SAV Viewer.
+**The first time you start it**, your computer may warn you, because the program is not yet
+signed with a paid certificate. This happens only once:
+- **Windows:** "Windows protected your PC" → click **More info**, then **Run anyway**.
+- **Mac:** "cannot check it for malicious software" → click **Done**, open *System Settings →
+  Privacy & Security*, scroll down and click **Open Anyway**.
 
-Settings (recent files, display options) are stored per user in `%APPDATA%\SAVViewer` on Windows
-or `~/.config/SAVViewer` on macOS and Linux. Uninstalling leaves them in place.
+When SAV Viewer opens, its start page offers three choices: open your own file, **try it with
+sample data** (a made-up study of 210 people), or start with an empty sheet. Choose an analysis
+from the **Analyze** or **Graphs** menu; results appear in the Output window, where *File* exports
+them to Word, Excel or PDF.
 
-## Run from source
+To uninstall: *Settings → Apps* on Windows; drag the app to the Bin on a Mac; `sudo apt remove
+savviewer` or delete the AppImage on Linux. Your settings (recent files, display options) stay in
+`%APPDATA%\SAVViewer` or `~/.config/SAVViewer`; delete that folder to remove them too.
 
-Tested with Python 3.13 and 3.14. Earlier Python 3 versions may work but are untested. On Linux
-install Tk first if your Python lacks it (`sudo apt install python3-tk`).
-
-```
-python -m venv .venv
-.venv\Scripts\pip install -r requirements.txt      # Windows
-.venv\Scripts\python sav_viewer.py [file.sav]
-```
-
-On macOS or Linux use `.venv/bin/pip` and `.venv/bin/python`.
-On Windows, `register_sav.ps1` associates `.sav`, `.zsav` and `.por` files with the source
-checkout for the current user. Run `register_sav.ps1 -Remove` to undo it.
-
-## Build the installers
-
-Each installer is built on its own system (PyInstaller cannot cross-compile). Install the build
-tools with `pip install -r requirements.txt pyinstaller`, then from the repository root:
-
-| System | Command | Also needs |
-|---|---|---|
-| Windows | `powershell -ExecutionPolicy Bypass -File packaging\build_windows.ps1` | [Inno Setup 6](https://jrsoftware.org/isinfo.php) |
-| macOS | `sh packaging/macos/build_macos.sh python3` | a Python with Tk (python.org installer) |
-| Linux | `sh packaging/linux/build_linux.sh python3` | `dpkg-deb` for the `.deb`; a display, or `xvfb-run` |
-
-Results go to `dist/installers/`. Each script first runs the frozen program's `--selftest`
-(statistics, charts, `.sav` read/write, exports and the window) and stops if it fails.
-
-Without access to all three systems, use the GitHub Actions workflow in
-`.github/workflows/build-installers.yml`: run it from the *Actions* tab to get all installers as
-downloadable artifacts, or push a version tag (`git tag v1.0.0 && git push --tags`) to also get a
-**draft** release with them attached, which you review and publish yourself.
-The version number comes from `savviewer/__init__.py`.
-
-**Signing (optional).** To remove the first-start warnings, sign the Windows installer with a
-code-signing certificate (`signtool`), and sign the macOS app with an Apple Developer ID
-certificate and notarize it (`codesign` with hardened runtime, then `xcrun notarytool`).
-Both need paid certificates held by the publisher.
-
-Every build includes `LICENSE`, `NOTICE` and `THIRD_PARTY_LICENSES.txt` (the license texts of all
-bundled libraries, collected by `packaging/collect_licenses.py`). Keep them when redistributing.
+Developers: see [BUILDING.md](BUILDING.md) to run from source or build the installers.
 
 ## Accuracy and intended use
 

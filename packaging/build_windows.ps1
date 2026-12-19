@@ -1,7 +1,7 @@
 # Build the Windows app folder and installer.
 #   powershell -ExecutionPolicy Bypass -File packaging\build_windows.ps1 [-Python path\to\python.exe] [-SkipInstaller]
 # Needs: pip install -r requirements.txt pyinstaller   and Inno Setup 6 (for the installer).
-# Output: dist\SAVViewer\ (portable folder) and dist\installers\SAVViewer-<version>-windows-x64-setup.exe
+# Output: dist\SAVViewer\ (portable folder) and dist\installers\SAVViewer-Windows-Setup.exe
 param(
     [string]$Python = "",
     [switch]$SkipInstaller

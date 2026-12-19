@@ -1,7 +1,7 @@
 #!/bin/sh
 # Build the macOS app and disk image:  sh packaging/macos/build_macos.sh [python]
 # Needs: pip install -r requirements.txt pyinstaller (with a Python that includes Tk, e.g. python.org's).
-# Output: dist/SAV Viewer.app and dist/installers/SAVViewer-<version>-macos-<arch>.dmg
+# Output: dist/SAV Viewer.app and dist/installers/SAVViewer-Mac-AppleSilicon.dmg (or -Intel.dmg)
 # The app is ad-hoc signed only. For distribution without Gatekeeper warnings, sign it with a
 # Developer ID certificate and notarize it (see README, "Signing").
 set -e
@@ -18,12 +18,20 @@ codesign --force --deep --sign - "$APP"
 
 OUT=dist/installers
 mkdir -p "$OUT"
-STAGE=build/dmg
-rm -rf "$STAGE"; mkdir -p "$STAGE"
-cp -R "$APP" "$STAGE/"
-ln -s /Applications "$STAGE/Applications"
-cp LICENSE "$STAGE/LICENSE.txt"
-DMG="$OUT/SAVViewer-$VERSION-macos-$ARCH.dmg"
+case "$ARCH" in arm64) KIND=AppleSilicon ;; *) KIND=Intel ;; esac
+DMG="$OUT/SAVViewer-Mac-$KIND.dmg"
 rm -f "$DMG"
-hdiutil create -volname "SAV Viewer $VERSION" -srcfolder "$STAGE" -ov -format UDZO "$DMG"
+# Disk image with a background that shows where to drag the app, and first-start help
+if "$PY" -m pip install --quiet dmgbuild && "$PY" -m dmgbuild -s packaging/macos/dmg_settings.py \
+        -D app="$APP" -D background="$ROOT/packaging/macos/dmg_background.png" "SAV Viewer" "$DMG"; then
+    echo "built $DMG with dmgbuild"
+else
+    echo "dmgbuild failed; building a plain disk image" >&2
+    STAGE=build/dmg
+    rm -rf "$STAGE"; mkdir -p "$STAGE"
+    cp -R "$APP" "$STAGE/"
+    ln -s /Applications "$STAGE/Applications"
+    hdiutil create -volname "SAV Viewer" -srcfolder "$STAGE" -ov -format UDZO "$DMG"
+fi
+hdiutil verify "$DMG"
 ls -lh "$OUT"

@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Download SAV Viewer</title>
+<meta name="description" content="SAV Viewer: a free program to open, edit and analyse .sav statistics data files on Windows, Mac and Linux.">
+<link rel="icon" href="icon.png">
+<style>
+  :root { --blue: #1F4FA8; --blue-dark: #183d82; --ink: #1d1d1f; --grey: #5f6368; --line: #dfe5f1; --soft: #f5f8fd; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); line-height: 1.5; background: #fff; }
+  main { max-width: 760px; margin: 0 auto; padding: 48px 20px 64px; }
+  header { text-align: center; }
+  header img { width: 96px; height: 96px; }
+  h1 { font-size: 2.1rem; margin: 10px 0 4px; color: var(--blue); }
+  .tag { color: var(--grey); font-size: 1.1rem; margin: 0 0 28px; }
+  .download { display: inline-block; background: var(--blue); color: #fff; text-decoration: none; font-size: 1.25rem; font-weight: 600;
+              padding: 14px 34px; border-radius: 10px; }
+  .download:hover, .download:focus { background: var(--blue-dark); }
+  .sub { color: var(--grey); font-size: .95rem; margin: 10px 0 0; }
+  .others { margin: 14px 0 0; font-size: .95rem; }
+  .others a { color: var(--blue); margin: 0 6px; white-space: nowrap; }
+  section { margin-top: 44px; }
+  h2 { font-size: 1.3rem; margin: 0 0 12px; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+  .tabs button { font: inherit; border: 1px solid var(--line); background: #fff; padding: 6px 16px; border-radius: 999px; cursor: pointer; }
+  .tabs button[aria-selected="true"] { background: var(--blue); border-color: var(--blue); color: #fff; }
+  .steps { background: var(--soft); border: 1px solid var(--line); border-radius: 12px; padding: 18px 22px; }
+  .steps ol { margin: 0; padding-left: 1.3em; }
+  .steps li { margin: 6px 0; }
+  .note { margin-top: 12px; padding: 12px 14px; border-left: 4px solid #ffaa33; background: #fff8ec; border-radius: 6px; font-size: .95rem; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
+  .card { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .card b { display: block; margin-bottom: 4px; }
+  .card span { color: var(--grey); font-size: .95rem; }
+  footer { margin-top: 52px; color: var(--grey); font-size: .85rem; text-align: center; }
+  footer a { color: var(--grey); }
+  kbd { font: inherit; font-weight: 600; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="icon.png" alt="">
+    <h1>SAV Viewer</h1>
+    <p class="tag">Open, edit and analyse statistics data files.<br>Free, and everything stays on your computer.</p>
+    <a id="primary" class="download" href="#">Download</a>
+    <p id="primary-sub" class="sub"></p>
+    <p class="others">Other systems:
+      <a data-file="SAVViewer-Windows-Setup.exe" href="#">Windows</a> ·
+      <a data-file="SAVViewer-Mac-AppleSilicon.dmg" href="#">Mac (Apple chip)</a> ·
+      <a data-file="SAVViewer-Mac-Intel.dmg" href="#">Mac (Intel)</a> ·
+      <a data-file="SAVViewer-Linux.deb" href="#">Ubuntu / Debian</a> ·
+      <a data-file="SAVViewer-Linux.AppImage" href="#">Other Linux</a>
+    </p>
+  </header>
+
+  <section aria-labelledby="install-h">
+    <h2 id="install-h">How to install</h2>
+    <div class="tabs" role="tablist">
+      <button role="tab" data-os="win">Windows</button>
+      <button role="tab" data-os="mac">Mac</button>
+      <button role="tab" data-os="linux">Linux</button>
+    </div>
+
+    <div class="steps" data-panel="win">
+      <ol>
+        <li>Open the downloaded file <b>SAVViewer-Windows-Setup.exe</b> (usually in your <i>Downloads</i> folder).</li>
+        <li>If a blue box says <i>"Windows protected your PC"</i>, click <kbd>More info</kbd>, then <kbd>Run anyway</kbd>.</li>
+        <li>Click <kbd>Next</kbd> through the installer. No administrator password is needed.</li>
+        <li>Start <b>SAV Viewer</b> from the Start menu. Double-clicking a .sav file also opens it.</li>
+      </ol>
+      <p class="note">The warning in step 2 appears because the program is new and not yet signed with a paid certificate. It shows only once.</p>
+    </div>
+
+    <div class="steps" data-panel="mac" hidden>
+      <ol>
+        <li>Open the downloaded <b>.dmg</b> file (usually in <i>Downloads</i>).</li>
+        <li>In the window that opens, drag <b>SAV Viewer</b> onto the <b>Applications</b> folder.</li>
+        <li>Open SAV Viewer from <i>Launchpad</i> or the <i>Applications</i> folder.</li>
+        <li>If macOS says it <i>"cannot check it for malicious software"</i>: click <kbd>Done</kbd>, open
+            <i>System Settings → Privacy &amp; Security</i>, scroll down and click <kbd>Open Anyway</kbd>. You only do this once.</li>
+      </ol>
+      <p class="note">Not sure which Mac you have? Open the Apple menu → <i>About This Mac</i>. "Chip: Apple M…" means <b>Apple chip</b>; "Processor: Intel" means <b>Intel</b>.</p>
+    </div>
+
+    <div class="steps" data-panel="linux" hidden>
+      <ol>
+        <li><b>Ubuntu, Debian, Linux Mint:</b> download the <b>Ubuntu / Debian</b> file and double-click it. Your software centre installs it
+            and adds SAV Viewer to the applications menu.</li>
+        <li><b>Any other Linux:</b> download the <b>Other Linux</b> file (.AppImage). Right-click it → <i>Properties</i> → turn on
+            <i>"Executable as program"</i> (or <i>"Allow executing file as program"</i>), then double-click it.</li>
+      </ol>
+      <p class="note">Needs a 64-bit PC with a 2022 or newer distribution (for example Ubuntu 22.04, Debian 12 or Fedora 36).</p>
+    </div>
+  </section>
+
+  <section aria-labelledby="what-h">
+    <h2 id="what-h">What you can do with it</h2>
+    <div class="grid">
+      <div class="card"><b>Open your data</b><span>.sav, .zsav and .por files, plus Excel, CSV and Stata.</span></div>
+      <div class="card"><b>Analyse</b><span>Descriptives, crosstabs, t-tests, ANOVA, regression, non-parametric tests and more, from menus.</span></div>
+      <div class="card"><b>Charts</b><span>Histograms, bar charts, box plots, scatter plots and others.</span></div>
+      <div class="card"><b>Share results</b><span>Export output to Word, Excel, PDF or HTML.</span></div>
+      <div class="card"><b>Private</b><span>Works offline. Your data never leaves your computer.</span></div>
+      <div class="card"><b>Try it first</b><span>Click <i>Try it with sample data</i> on the start page to explore a made-up study.</span></div>
+    </div>
+  </section>
+
+  <footer>
+    <p>SAV Viewer is free and open-source software under the Apache License 2.0, provided as is, without warranty.<br>
+    SPSS is a registered trademark of IBM Corp. SAV Viewer is an independent project, not affiliated with or endorsed by IBM.</p>
+    <p><a id="src" href="#">Source code and all releases</a></p>
+  </footer>
+</main>
+<script>
+(function () {
+  // Works when served from GitHub Pages (owner.github.io/repo/); otherwise falls back to this repository.
+  var owner = "rijulsr", repo = "sav-viewer";
+  var m = location.hostname.match(/^([^.]+)\.github\.io$/);
+  if (m) { owner = m[1]; repo = location.pathname.split("/")[1] || repo; }
+  var site = "https://github.com/" + owner + "/" + repo;
+  var base = site + "/releases/latest/download/";
+  document.getElementById("src").href = site + "/releases";
+  document.querySelectorAll("a[data-file]").forEach(function (a) { a.href = base + a.dataset.file; });
+
+  var ua = navigator.userAgent, os = "win";
+  if (/Macintosh|Mac OS X/.test(ua) && !/iPhone|iPad/.test(ua)) os = "mac";
+  else if (/Linux|X11|CrOS/.test(ua) && !/Android/.test(ua)) os = "linux";
+
+  function macIsIntel() {
+    try {  // Safari reports "Apple GPU" on every Mac, so this only helps in Chrome and Firefox
+      var gl = document.createElement("canvas").getContext("webgl");
+      var ext = gl && gl.getExtension("WEBGL_debug_renderer_info");
+      var r = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : "";
+      return /Intel|AMD|Radeon|NVIDIA/i.test(r) && !/Apple M/i.test(r);
+    } catch (e) { return false; }
+  }
+
+  var primary = document.getElementById("primary"), sub = document.getElementById("primary-sub");
+  function setPrimary(file, label, note) { primary.href = base + file; primary.textContent = label; sub.textContent = note; }
+  if (os === "mac") {
+    var intel = macIsIntel();
+    setPrimary(intel ? "SAVViewer-Mac-Intel.dmg" : "SAVViewer-Mac-AppleSilicon.dmg",
+               intel ? "Download for Mac (Intel)" : "Download for Mac",
+               intel ? "For Macs with an Intel processor." : "For Macs with an Apple chip (M1 or newer). Intel Mac? Use the link below.");
+    if (navigator.userAgentData && navigator.userAgentData.getHighEntropyValues) {
+      navigator.userAgentData.getHighEntropyValues(["architecture"]).then(function (v) {
+        if (v.architecture === "x86") setPrimary("SAVViewer-Mac-Intel.dmg", "Download for Mac (Intel)", "For Macs with an Intel processor.");
+      }).catch(function () {});
+    }
+  } else if (os === "linux") {
+    setPrimary("SAVViewer-Linux.deb", "Download for Ubuntu / Debian", "Other Linux? Use the AppImage link below.");
+  } else {
+    setPrimary("SAVViewer-Windows-Setup.exe", "Download for Windows", "Windows 10 or 11, 64-bit.");
+  }
+
+  var tabs = document.querySelectorAll(".tabs button");
+  function show(which) {
+    tabs.forEach(function (b) { b.setAttribute("aria-selected", b.dataset.os === which ? "true" : "false"); });
+    document.querySelectorAll("[data-panel]").forEach(function (p) { p.hidden = p.dataset.panel !== which; });
+  }
+  tabs.forEach(function (b) { b.addEventListener("click", function () { show(b.dataset.os); }); });
+  show(os);
+})();
+</script>
+</body>
+</html>

@@ -65,8 +65,11 @@ class App(tk.Tk):
         self._bind_keys()
         self.protocol("WM_DELETE_WINDOW", self.quit_app)
         self.refresh_all()
+        self._welcome_fr = None
         if path:
             self.after(60, lambda: self.open_data(path))
+        else:
+            self.show_welcome()
 
     # ================================================================ setup
     def _style(self):
@@ -241,6 +244,7 @@ class App(tk.Tk):
             ("Output Viewer", self.show_output),
             ("Syntax Editor", self.show_syntax)])
         A(mb, "Help", [
+            ("Getting started", self.show_welcome),
             ("Supported syntax commands", lambda: (self.show_syntax(), self.synwin.show_help())),
             ("About", lambda: messagebox.showinfo(
                 "About SAV Viewer",
@@ -367,6 +371,79 @@ class App(tk.Tk):
     def new_data(self):
         if self._confirm_discard():
             self._set_dataset(Dataset())
+            self.hide_welcome()
+
+    # ================================================================ welcome page
+    def show_welcome(self):
+        """Start page with plain first steps, shown until data is opened (Help > Getting started)."""
+        self.hide_welcome()
+        bg, blue, grey = "#FFFFFF", "#1F4FA8", "#5F6368"
+        fr = tk.Frame(self, bg=bg)
+        fr.place(x=0, y=0, relwidth=1, relheight=1)
+        self._welcome_fr = fr
+        inner = tk.Frame(fr, bg=bg)
+        inner.place(relx=0.5, rely=0.5, anchor="center")
+        icon = getattr(self, "_icon", None)
+        if icon is not None:
+            self._welcome_logo = icon.subsample(6)
+            tk.Label(inner, image=self._welcome_logo, bg=bg).pack()
+        tk.Label(inner, text="Welcome to SAV Viewer", font=(UI, 20, "bold"), fg=blue, bg=bg).pack(pady=(6, 2))
+        tk.Label(inner, text="Open, edit and analyse data files. Everything stays on this computer.",
+                 font=(UI, 11), fg=grey, bg=bg).pack(pady=(0, 10))
+        st = ttk.Style(self)
+        st.configure("Welcome.TButton", font=(UI, 12), padding=(18, 5))
+        has_data = bool(self.ds.names)
+        choices = [("Open a data file…", ".sav, .zsav, .por, Excel, CSV or Stata", self.open_dialog),
+                   ("Try it with sample data", "A made-up study of 210 people to explore", self.open_sample),
+                   ("Back to my data" if has_data else "Start with an empty sheet",
+                    "Close this page" if has_data else "Type in your own data", self.hide_welcome)]
+        for i, (title, sub, fn) in enumerate(choices):
+            b = ttk.Button(inner, text=title, style="Welcome.TButton", width=26, command=fn)
+            b.pack(pady=(2, 0))
+            if i == 0:
+                b.focus_set()
+            tk.Label(inner, text=sub, font=(UI, 9), fg=grey, bg=bg).pack(pady=(0, 4))
+        recent = [r for r in self.recent if Path(r).exists()][:3]
+        if recent:
+            tk.Label(inner, text="Recent files", font=(UI, 10, "bold"), bg=bg).pack(pady=(6, 0))
+            for r in recent:
+                lk = tk.Label(inner, text=Path(r).name, font=(UI, 10, "underline"), fg=blue, bg=bg,
+                              cursor="hand2")
+                lk.pack()
+                lk.bind("<Button-1>", lambda e, r=r: self.open_data(r))
+        steps = tk.Frame(inner, bg=bg)
+        steps.pack(pady=(16, 0))
+        for n, txt in enumerate(["Open your data", "Choose an analysis from the\nAnalyze or Graphs menu",
+                                 "Results appear in the Output window;\nexport them to Word, Excel or PDF"], 1):
+            cell = tk.Frame(steps, bg=bg)
+            cell.pack(side="left", padx=14, anchor="n")
+            tk.Label(cell, text=str(n), font=(UI, 14, "bold"), fg="#FFFFFF", bg=blue, width=2).pack()
+            tk.Label(cell, text=txt, font=(UI, 9), fg=grey, bg=bg, justify="center").pack(pady=(4, 0))
+        self.bind("<Escape>", lambda e: self.hide_welcome())
+
+    def hide_welcome(self):
+        if getattr(self, "_welcome_fr", None) is not None:
+            self._welcome_fr.destroy()
+            self._welcome_fr = None
+            self.unbind("<Escape>")
+
+    def open_sample(self):
+        """Open the built-in synthetic dataset. It is not tied to a file, so Save asks where to keep it."""
+        import tempfile
+
+        from .sample import write_sample
+        p = Path(tempfile.gettempdir()) / "Sample data.sav"
+        try:
+            write_sample(p)
+        except Exception as e:  # e.g. temp folder not writable
+            messagebox.showerror("Sample data", str(e), parent=self)
+            return
+        self.open_data(p)
+        if self.ds.source == p:
+            self.ds.path = None
+            self.recent = [r for r in self.recent if r != str(p)]
+            self._fill_recent()
+            self.save_settings()
 
     def open_dialog(self):
         p = filedialog.askopenfilename(parent=self, title="Open data", filetypes=OPEN_TYPES)
@@ -424,6 +501,8 @@ class App(tk.Tk):
         self.undo_stack.clear()
         self.page = 0
         self.refresh_all()
+        if ds.names:
+            self.hide_welcome()
 
     def save(self):
         if not self.ds.names:

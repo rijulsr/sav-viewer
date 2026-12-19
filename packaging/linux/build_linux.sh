@@ -1,7 +1,7 @@
 #!/bin/sh
 # Build the Linux packages:  sh packaging/linux/build_linux.sh [python]
-# Needs: pip install -r requirements.txt pyinstaller ; dpkg-deb for the .deb (Debian/Ubuntu hosts).
-# Output: dist/installers/SAVViewer-<version>-linux-x86_64.tar.gz and savviewer_<version>_amd64.deb
+# Needs: pip install -r requirements.txt pyinstaller ; curl (fetches appimagetool) ; dpkg-deb for the .deb.
+# Output: dist/installers/SAVViewer-Linux.AppImage and SAVViewer-Linux.deb
 # Build on the OLDEST distro you want to support (the binary needs that glibc or newer).
 set -e
 PY=${1:-python3}
@@ -19,15 +19,28 @@ OUT=dist/installers
 mkdir -p "$OUT"
 L=packaging/linux
 
-# 1) tar.gz with install script: works on any distro
-STAGE="build/SAVViewer-$VERSION-linux-$ARCH"
-rm -rf "$STAGE"; mkdir -p "$STAGE"
-cp -R dist/SAVViewer "$STAGE/SAVViewer"
-cp $L/install.sh $L/uninstall.sh $L/savviewer.desktop $L/savviewer-mime.xml "$STAGE/"
-cp packaging/icon.png "$STAGE/savviewer.png"
-cp LICENSE NOTICE README.md "$STAGE/"
-chmod +x "$STAGE/install.sh" "$STAGE/uninstall.sh"
-tar -C build -czf "$OUT/SAVViewer-$VERSION-linux-$ARCH.tar.gz" "SAVViewer-$VERSION-linux-$ARCH"
+# 1) AppImage: one file that runs on most distributions (make it executable, then double-click)
+AD=build/SAVViewer.AppDir
+rm -rf "$AD"
+mkdir -p "$AD/usr/lib/savviewer" "$AD/usr/share/metainfo"
+cp -R dist/SAVViewer/. "$AD/usr/lib/savviewer/"
+cat > "$AD/AppRun" <<'RUN'
+#!/bin/sh
+HERE="$(dirname "$(readlink -f "$0")")"
+exec "$HERE/usr/lib/savviewer/SAVViewer" "$@"
+RUN
+chmod +x "$AD/AppRun"
+cp $L/savviewer.desktop "$AD/savviewer.desktop"
+cp packaging/icon.png "$AD/savviewer.png"
+cp $L/io.github.savviewer.metainfo.xml "$AD/usr/share/metainfo/savviewer.appdata.xml"
+TOOL=build/appimagetool
+if [ ! -x "$TOOL" ]; then
+    curl -fsSL -o "$TOOL" "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-$ARCH.AppImage"
+    chmod +x "$TOOL"
+fi
+APPIMAGE="$OUT/SAVViewer-Linux.AppImage"
+ARCH=$ARCH APPIMAGE_EXTRACT_AND_RUN=1 "$TOOL" --no-appstream "$AD" "$APPIMAGE"
+APPIMAGE_EXTRACT_AND_RUN=1 "$APPIMAGE" --selftest   # the packed file itself starts and works
 
 # 2) .deb for Debian / Ubuntu / Mint (menu entry, icon and file types via dpkg triggers)
 if command -v dpkg-deb >/dev/null; then
@@ -41,6 +54,8 @@ if command -v dpkg-deb >/dev/null; then
     cp $L/savviewer.desktop "$D/usr/share/applications/"
     cp packaging/icon.png "$D/usr/share/icons/hicolor/512x512/apps/savviewer.png"
     cp $L/savviewer-mime.xml "$D/usr/share/mime/packages/savviewer.xml"
+    mkdir -p "$D/usr/share/metainfo"
+    cp $L/io.github.savviewer.metainfo.xml "$D/usr/share/metainfo/"   # description shown in software centres
     cp LICENSE NOTICE "$D/usr/share/doc/savviewer/"
     cp build/THIRD_PARTY_LICENSES.txt "$D/usr/share/doc/savviewer/"
     SIZE=$(du -sk "$D" | cut -f1)
@@ -59,6 +74,6 @@ Description: Local data editor and statistics tool for .sav files
  charts. Everything runs locally. Not affiliated with IBM; SPSS is a trademark of IBM Corp.
 CTRL
     find "$D" -type d -exec chmod 755 {} +
-    dpkg-deb --root-owner-group --build "$D" "$OUT/savviewer_${VERSION}_${DEBARCH}.deb"
+    dpkg-deb --root-owner-group --build "$D" "$OUT/SAVViewer-Linux.deb"
 fi
 ls -lh "$OUT"

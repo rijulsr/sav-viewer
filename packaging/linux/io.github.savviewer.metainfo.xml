@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.savviewer</id>
+  <name>SAV Viewer</name>
+  <summary>View, edit and analyse statistics data files</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>Apache-2.0</project_license>
+  <description>
+    <p>SAV Viewer opens, edits and analyses .sav, .zsav and .por data files, plus CSV and Excel,
+    with descriptive statistics, tests, regression models and charts. Everything runs locally.</p>
+  </description>
+  <launchable type="desktop-id">savviewer.desktop</launchable>
+  <content_rating type="oars-1.1"/>
+</component>
