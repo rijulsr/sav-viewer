@@ -5,9 +5,6 @@ A small, local desktop data editor and statistics tool written in Python. It ope
 from menus and dialogs or from a command syntax that is compatible with SPSS-style syntax.
 Everything runs on your own computer; the program makes no network connections.
 
-> SPSS is a registered trademark of IBM Corp. SAV Viewer is an independent project and is not
-> affiliated with, sponsored by or endorsed by IBM.
-
 ## Features
 
 - **Data Editor** with Data View and Variable View: labels, value labels, missing values, measure

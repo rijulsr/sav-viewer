@@ -71,7 +71,7 @@ Maintainer: The SAV Viewer authors <noreply@invalid>
 Description: Local data editor and statistics tool for .sav files
  SAV Viewer opens, edits and analyses statistics data files (.sav, .zsav, .por,
  plus CSV and Excel) with descriptive statistics, tests, regression models and
- charts. Everything runs locally. Not affiliated with IBM; SPSS is a trademark of IBM Corp.
+ charts. Everything runs locally.
 CTRL
     find "$D" -type d -exec chmod 755 {} +
     dpkg-deb --root-owner-group --build "$D" "$OUT/SAVViewer-Linux.deb"

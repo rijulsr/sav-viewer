@@ -5,8 +5,7 @@ This file tracks which ones SAV Viewer implements. Results are checked against S
 scikit-learn, lifelines and pingouin.
 
 The guide is cited by title only; none of its text is reproduced here, and it is not part of this
-repository. IBM and SPSS are trademarks of IBM Corp.; SAV Viewer is not affiliated with or endorsed
-by IBM.
+repository.
 
 Known convention differences (all follow the SPSS guide, not the reference library):
 Hotelling's trace F uses the guide's approximation (statsmodels uses McKeon's); ARIMA standard errors come

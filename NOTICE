@@ -3,11 +3,6 @@ Copyright 2026 The SAV Viewer authors
 
 Licensed under the Apache License, Version 2.0 (see LICENSE).
 
-TRADEMARKS
-IBM and SPSS are trademarks of International Business Machines Corporation, registered in many
-jurisdictions worldwide. SAV Viewer is an independent project. It is not affiliated with, sponsored
-by or endorsed by IBM. References to SPSS describe file-format and syntax compatibility only.
-
 THIRD-PARTY SOFTWARE
 SAV Viewer does not bundle third-party code in its source distribution. At run time it uses the
 following separately installed packages (see requirements.txt), each under its own license:
