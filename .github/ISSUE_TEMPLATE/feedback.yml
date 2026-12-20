@@ -1,0 +1,30 @@
+name: Suggest an improvement
+description: An idea, something confusing, or a feature you are missing.
+title: "Idea: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping improve SAV Viewer. Any feedback is welcome, including "I could not find how to …".
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would make SAV Viewer better for you?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: What are you trying to do?
+      description: The task or analysis behind the idea helps us get it right.
+  - type: input
+    id: version
+    attributes:
+      label: SAV Viewer version
+      description: Shown in Help > About. Filled in automatically when you use Help > Suggest an improvement.
+  - type: input
+    id: os
+    attributes:
+      label: Computer
+      description: For example "Windows 11", "macOS 15 (Apple chip)" or "Ubuntu 24.04".

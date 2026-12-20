@@ -19,8 +19,8 @@ from . import dialogs5 as D5
 from . import dialogs6 as D6
 from .data import MEASURES, OPEN_TYPES, OPTIONS, SAVE_TYPES, Dataset, Var
 from .output import OutputDoc
-from . import __version__
-from .platform_ui import ASSETS, IS_MAC, UI, accel_variants
+from . import PROJECT_URL, __version__
+from .platform_ui import ASSETS, IS_MAC, UI, accel_variants, system_description
 from .outwin import OutputWindow, SyntaxWindow
 from .syntax import Engine, q
 
@@ -245,6 +245,9 @@ class App(tk.Tk):
             ("Syntax Editor", self.show_syntax)])
         A(mb, "Help", [
             ("Getting started", self.show_welcome),
+            ("Report a problem…", lambda: self.report_issue("bug")),
+            ("Suggest an improvement…", lambda: self.report_issue("idea")),
+            None,
             ("Supported syntax commands", lambda: (self.show_syntax(), self.synwin.show_help())),
             ("About", lambda: messagebox.showinfo(
                 "About SAV Viewer",
@@ -418,6 +421,26 @@ class App(tk.Tk):
             tk.Label(cell, text=str(n), font=(UI, 14, "bold"), fg="#FFFFFF", bg=blue, width=2).pack()
             tk.Label(cell, text=txt, font=(UI, 9), fg=grey, bg=bg, justify="center").pack(pady=(4, 0))
         self.bind("<Escape>", lambda e: self.hide_welcome())
+
+    def report_issue(self, kind):
+        """Open the project's problem / suggestion form in the web browser, with the version and
+        computer type filled in. Nothing about the data or files is sent."""
+        import urllib.parse
+        import webbrowser
+        bug = kind == "bug"
+        title = "Report a problem" if bug else "Suggest an improvement"
+        msg = ("This opens a form on the SAV Viewer project page in your web browser "
+               "(a free GitHub account is needed to send it).\n\n"
+               + ("Say what you did, what you expected and what happened. " if bug else "")
+               + "Please do not include confidential or personal data. If a file is needed, "
+               "use a small made-up example or the built-in sample data.")
+        if not messagebox.askokcancel(title, msg, parent=self):
+            return
+        q = urllib.parse.urlencode({"template": "bug_report.yml" if bug else "feedback.yml",
+                                    "version": __version__, "os": system_description()})
+        url = f"{PROJECT_URL}/issues/new?{q}"
+        if not webbrowser.open(url):
+            messagebox.showinfo(title, f"Open this address in your web browser:\n\n{url}", parent=self)
 
     def hide_welcome(self):
         if getattr(self, "_welcome_fr", None) is not None:

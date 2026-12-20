@@ -17,3 +17,20 @@ ASSETS = Path(__file__).resolve().parent / "assets"
 def accel_variants(seq):
     """'<Control-o>' -> ['<Control-o>', '<Command-o>'] on macOS (Cmd is the native modifier there)."""
     return [seq, seq.replace("<Control-", "<Command-")] if IS_MAC and "<Control-" in seq else [seq]
+
+
+def system_description():
+    """Short, non-identifying description of this computer for problem reports, e.g. 'Windows 11 (AMD64)'."""
+    import platform
+    arch = platform.machine() or "?"
+    if IS_WIN:
+        name = f"Windows {platform.release()}"
+    elif IS_MAC:
+        name = f"macOS {platform.mac_ver()[0]}" + (" (Apple chip)" if arch == "arm64" else " (Intel)")
+        return name
+    else:
+        try:
+            name = platform.freedesktop_os_release().get("PRETTY_NAME", "Linux")
+        except OSError:
+            name = "Linux"
+    return f"{name} ({arch})"

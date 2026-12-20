@@ -55,6 +55,14 @@ savviewer` or delete the AppImage on Linux. Your settings (recent files, display
 
 Developers: see [BUILDING.md](BUILDING.md) to run from source or build the installers.
 
+## Feedback
+
+Found a problem or have an idea? In the program choose **Help → Report a problem** (or
+**Suggest an improvement**): it opens a short form with your version and computer type filled in.
+You can also use the [problem form](https://github.com/rijulsr/sav-viewer/issues/new?template=bug_report.yml)
+or the [suggestion form](https://github.com/rijulsr/sav-viewer/issues/new?template=feedback.yml)
+directly; sending needs a free GitHub account. Please don't include confidential or personal data.
+
 ## Accuracy and intended use
 
 The statistical procedures were implemented from published algorithm descriptions and the

@@ -34,6 +34,11 @@
   .card { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
   .card b { display: block; margin-bottom: 4px; }
   .card span { color: var(--grey); font-size: .95rem; }
+  .feedback { display: flex; gap: 12px; flex-wrap: wrap; margin: 4px 0 10px; }
+  .feedback a { border: 1px solid var(--blue); color: var(--blue); text-decoration: none; padding: 9px 18px;
+                border-radius: 8px; font-weight: 600; }
+  .feedback a:hover, .feedback a:focus { background: var(--soft); }
+  .small { color: var(--grey); font-size: .9rem; margin: 0; }
   footer { margin-top: 52px; color: var(--grey); font-size: .85rem; text-align: center; }
   footer a { color: var(--grey); }
   kbd { font: inherit; font-weight: 600; }
@@ -109,6 +114,18 @@
     </div>
   </section>
 
+  <section aria-labelledby="feedback-h">
+    <h2 id="feedback-h">Found a problem or have an idea?</h2>
+    <p>Feedback from testers is the fastest way to make SAV Viewer better, including "I could not find how to …".</p>
+    <div class="feedback">
+      <a data-issue="bug_report.yml" href="#">Report a problem</a>
+      <a data-issue="feedback.yml" href="#">Suggest an improvement</a>
+    </div>
+    <p class="small">The forms open on GitHub (a free account is needed to send them). In the program, use
+      <i>Help → Report a problem</i>: it fills in your version and computer type. Please don't include
+      confidential or personal data; a small made-up example or the built-in sample data is best.</p>
+  </section>
+
   <footer>
     <p>SAV Viewer is free and open-source software under the Apache License 2.0, provided as is, without warranty.</p>
     <p><a id="src" href="#">Source code and all releases</a></p>
@@ -124,6 +141,7 @@
   var base = site + "/releases/latest/download/";
   document.getElementById("src").href = site + "/releases";
   document.querySelectorAll("a[data-file]").forEach(function (a) { a.href = base + a.dataset.file; });
+  document.querySelectorAll("a[data-issue]").forEach(function (a) { a.href = site + "/issues/new?template=" + a.dataset.issue; });
 
   var ua = navigator.userAgent, os = "win";
   if (/Macintosh|Mac OS X/.test(ua) && !/iPhone|iPad/.test(ua)) os = "mac";

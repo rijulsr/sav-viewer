@@ -1,0 +1,59 @@
+name: Report a problem
+description: Something does not work, crashes, or gives results you did not expect.
+title: "Problem: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for testing SAV Viewer. Plain words are fine; you do not need to be technical.
+        **Please do not attach confidential or personal data.** A small made-up example, or the built-in
+        sample data (start page → *Try it with sample data*), is best.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Include any error message you saw. A screenshot helps (drag it into this box).
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: What did you do just before?
+      description: For example "opened my .sav file, chose Analyze > Compare Means > Independent-Samples T Test, clicked OK".
+      placeholder: "1. ...\n2. ...\n3. ..."
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect instead?
+      description: If a number looks wrong, what value did you expect, and from which program or calculation?
+  - type: dropdown
+    id: data
+    attributes:
+      label: What kind of data were you using?
+      options:
+        - The built-in sample data
+        - .sav / .zsav / .por file
+        - Excel file
+        - CSV or text file
+        - Stata file
+        - Data typed in by hand
+        - Not about data
+  - type: input
+    id: version
+    attributes:
+      label: SAV Viewer version
+      description: Shown in Help > About. Filled in automatically when you use Help > Report a problem.
+      placeholder: "1.0.2"
+  - type: input
+    id: os
+    attributes:
+      label: Computer
+      description: For example "Windows 11", "macOS 15 (Apple chip)" or "Ubuntu 24.04".
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy
+      options:
+        - label: I have not included confidential or personal data in this report.
+          required: true
