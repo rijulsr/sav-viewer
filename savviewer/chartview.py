@@ -9,7 +9,6 @@ from tkinter import colorchooser, filedialog, messagebox, ttk
 from tkinter import font as tkfont
 
 import numpy as np
-from PIL import Image, ImageTk
 
 from . import charts
 from .platform_ui import IS_MAC, IS_WIN, UI, bind_right_click, copy_picture, ui_scale
@@ -109,7 +108,9 @@ class ChartView(tk.Frame):
 
     def paint(self):
         self.fig.canvas.draw()
-        self.photo = ImageTk.PhotoImage(Image.fromarray(np.asarray(self.fig.canvas.buffer_rgba())), master=self)
+        rgb = np.asarray(self.fig.canvas.buffer_rgba())[:, :, :3]
+        # Tk reads this plain format by itself; Pillow's own link to Tk is missing from some packaged programs
+        self.photo = tk.PhotoImage(master=self, format="ppm", data=b"P6 %d %d 255\n" % (rgb.shape[1], rgb.shape[0]) + rgb.tobytes())
         self.widget.itemconfig(self.item, image=self.photo)
 
     def _events(self, w):

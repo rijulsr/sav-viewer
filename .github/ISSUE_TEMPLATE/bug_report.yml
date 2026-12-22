@@ -44,7 +44,7 @@ body:
     attributes:
       label: SAV Viewer version
       description: Shown in Help > About. Filled in automatically when you use Help > Report a problem.
-      placeholder: "1.0.3"
+      placeholder: "1.0.4"
   - type: input
     id: os
     attributes:
