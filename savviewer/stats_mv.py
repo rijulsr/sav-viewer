@@ -10,8 +10,9 @@ from scipy import linalg as sla, optimize, stats as st
 
 from .stats import T, conf_level, f, fi, first, fp, levels
 from .stats2 import _kw, _sum_code, _zc
-from .stats3 import _ind_design, _labels, _main_vars, _type3_L
+from .stats3 import _ind_design, _labels, _main_vars, _type3_L, many_levels
 from .syntax import SyntaxError_, sub_dict, tokens
+from .data import exp as safe_exp
 
 
 # ================================================================ shared helpers
@@ -391,15 +392,15 @@ class _CovBlock:
         if self.kind in ("ID", "VC", "DIAG"):
             return np.exp(u)
         if self.kind == "CS":
-            return np.array([math.exp(u[0]), u[1]])
+            return np.array([safe_exp(u[0]), u[1]])
         if self.kind == "AR1":
-            return np.array([math.exp(u[0]), math.tanh(u[1])])
+            return np.array([safe_exp(u[0]), math.tanh(u[1])])
         L = np.zeros((self.q, self.q))
         it = iter(u)
         for i in range(self.q):
             for j in range(i + 1):
                 v = next(it)
-                L[i, j] = math.exp(v) if i == j else v
+                L[i, j] = safe_exp(v) if i == j else v
         G = L @ L.T
         return np.array([G[i, j] for i in range(self.q) for j in range(i + 1)])
 
@@ -509,6 +510,9 @@ def mixed(eng, rest, b):
         X, xnames, tcols, full = _ind_design(data, facs, covs, levs, intercept=fint, terms=fterms)
         # drop aliased columns beyond the structural redundancies
         p = np.linalg.matrix_rank(X)
+        if p >= n:
+            raise SyntaxError_(f"The fixed effects use up all {n:,} complete cases, so nothing is left to estimate "
+                               f"the variances from. {many_levels(levs, n)}")
         # random-effect design per block
         blocks = []
         for eff, subj, ct in rblocks:
@@ -692,7 +696,9 @@ def mixed(eng, rest, b):
                 return val, beta, C
             return float(val)
 
-        obj = lambda u: m2ll(to_nat(u))  # noqa: E731
+        def obj(u):
+            eng.tick()
+            return m2ll(to_nat(u))
         res = optimize.minimize(obj, u0, method="L-BFGS-B", options={"maxiter": 3000, "ftol": 1e-13, "gtol": 1e-8})
         res = optimize.minimize(obj, res.x, method="Nelder-Mead", options={"maxiter": 4000, "xatol": 1e-8, "fatol": 1e-10}) \
             if not res.success else res
@@ -793,7 +799,7 @@ def mixed(eng, rest, b):
                 wz = est / s_ if s_ > 0 else float("nan")
                 is_var = cb.kind in ("ID", "VC", "DIAG") or (cb.kind == "UN" and lab.split("(")[1].split(",")[0] ==
                                                             lab.split(",")[1].rstrip(")")) or (cb.kind in ("CS", "AR1") and j == 0)
-                lo, hi = (est * math.exp(-z * s_ / est), est * math.exp(z * s_ / est)) if is_var and est > 0 else (est - z * s_, est + z * s_)
+                lo, hi = (est * safe_exp(-z * s_ / est), est * safe_exp(z * s_ / est)) if is_var and est > 0 else (est - z * s_, est + z * s_)
                 if cb.kind == "AR1" and j == 1:
                     lo, hi = math.tanh(math.atanh(est) - z * s_ / (1 - est ** 2)), math.tanh(math.atanh(est) + z * s_ / (1 - est ** 2))
                 rows.append([head, lab if not (cb.kind == "ID" and name == "Residual") else "", f(est, 6), f(s_, 6),

@@ -1330,14 +1330,14 @@ class ValueLabelsDialog(tk.Toplevel):
         self.lb.delete(0, "end")
         self.keys = sorted(self.labels, key=lambda k: (str(type(k)), k))
         for k in self.keys:
-            kt = f"{k:g}" if isinstance(k, float) else str(k)
+            kt = f"{k:.15g}" if isinstance(k, float) else str(k)
             self.lb.insert("end", f'{kt} = "{self.labels[k]}"')
 
     def pick(self, _e=None):
         i = self.lb.curselection()
         if i:
             k = self.keys[i[0]]
-            self.val.set(f"{k:g}" if isinstance(k, float) else str(k))
+            self.val.set(f"{k:.15g}" if isinstance(k, float) else str(k))
             self.lab.set(self.labels[k])
 
     def add(self):
@@ -1403,7 +1403,7 @@ class MissingDialog(tk.Toplevel):
 
     @staticmethod
     def _t(x):
-        return f"{x:g}" if isinstance(x, float) else str(x)
+        return f"{x:.15g}" if isinstance(x, float) else str(x)
 
     def ok(self):
         conv = (lambda s: s) if self.var.type == "string" else float

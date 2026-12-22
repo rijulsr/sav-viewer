@@ -11,6 +11,7 @@ import pandas as pd
 from scipy import stats as st
 
 from .syntax import SyntaxError_, keywords, sub_dict, subcommands, tokens, unquote
+from .data import exp as safe_exp
 
 
 # ---------------------------------------------------------------- formatting
@@ -23,6 +24,8 @@ def f(x, d=3):
         return ""
     if math.isinf(x):
         return "∞" if x > 0 else "-∞"
+    if abs(x) >= 1e15:  # runaway estimates: 1.234e+80 rather than 80 digits
+        return f"{x:.3e}"
     return f"{x:.{d}f}"
 
 
@@ -147,7 +150,7 @@ def lilliefors(x):
     dminus = float(np.max(z - (i - 1) / n))
     D = max(dplus, dminus)
     dd, nn = (D, n) if n <= 100 else (D * (n / 100) ** 0.49, 100)
-    p = math.exp(-7.01256 * dd ** 2 * (nn + 2.78019) + 2.99587 * dd * math.sqrt(nn + 2.78019)
+    p = safe_exp(-7.01256 * dd ** 2 * (nn + 2.78019) + 2.99587 * dd * math.sqrt(nn + 2.78019)
                  - 0.122119 + 0.974598 / math.sqrt(nn) + 1.67997 / nn)
     lower = p > 0.2
     out.update(D=D, pos=dplus, neg=-dminus, p=0.2 if lower else p, lower=lower)
@@ -1133,8 +1136,8 @@ def logistic(eng, rest, b):
         dfm = X.shape[1] - 1
         b.table(T("Omnibus Tests of Model Coefficients", desc), ["", "", "Chi-square", "df", "Sig."],
                 [["Step 1", "Model", f(chi, 3), fi(dfm), fp(st.chi2.sf(chi, dfm))]], stub=2)
-        cs = 1 - math.exp(-chi / n)
-        nk = cs / (1 - math.exp(-ll0 / n)) if ll0 else float("nan")
+        cs = 1 - safe_exp(-chi / n)
+        nk = cs / (1 - safe_exp(-ll0 / n)) if ll0 else float("nan")
         foot = [f"Estimation terminated at iteration number {it}."]
         if not conv:
             foot = ["Warning: estimation did not converge (possible complete separation); "
@@ -1176,7 +1179,7 @@ def logistic(eng, rest, b):
 
 def _exp(x):
     try:
-        return math.exp(x)
+        return safe_exp(x)
     except OverflowError:
         return float("inf")
 
@@ -1502,6 +1505,17 @@ def _np_wilcoxon(eng, ds, body, b):
                 [[k] + v for k, v in trows.items()], sorted(foot))
 
 
+def friedman(ranks):
+    """Friedman chi-square with tie correction from within-case ranks; also for two variables."""
+    n, k = ranks.shape
+    ties = sum(((c := np.unique(row, return_counts=True)[1]) ** 3 - c).sum() for row in ranks.to_numpy())
+    corr = 1 - ties / (n * k * (k * k - 1))
+    if corr <= 0:
+        return float("nan"), float("nan")
+    chi = (12 / (n * k * (k + 1)) * (ranks.sum() ** 2).sum() - 3 * n * (k + 1)) / corr
+    return chi, st.chi2.sf(chi, k - 1)
+
+
 def _np_friedman(eng, ds, body, b):
     names = eng.varlist(body, numeric=True)
     for desc, g in ds.groups():
@@ -1511,7 +1525,7 @@ def _np_friedman(eng, ds, body, b):
         ranks = data.rank(axis=1)
         b.table(T("Ranks (Friedman)", desc), ["", "Mean Rank"],
                 [[ds.var_label(c), f(ranks[c].mean(), 2)] for c in names])
-        chi, p = st.friedmanchisquare(*[data[c] for c in names])
+        chi, p = friedman(ranks)
         b.table(T("Test Statistics (Friedman)", desc), ["", "Value"],
                 [["N", fi(len(data))], ["Chi-Square", f(chi, 3)], ["df", fi(len(names) - 1)],
                  ["Asymp. Sig.", fp(p)]])

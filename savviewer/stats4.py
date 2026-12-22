@@ -15,6 +15,7 @@ from .stats import T, conf_level, f, fi, first, fp, levels, pct, split_by
 from .stats2 import _kw, _save_var, _store
 from .stats3 import _ind_design, _labels, _main_vars, _model_data
 from .syntax import SyntaxError_, sub_dict, tokens
+from .data import exp as safe_exp
 
 
 def _opt_num(text, key, default):
@@ -796,11 +797,16 @@ def ratio(eng, rest, b):
 
 
 # ================================================================ SPCHART
+def _phi1(x):
+    """Normal distribution function of one number (much faster than scipy's array version)."""
+    return 0.5 * math.erfc(-x / math.sqrt(2))
+
+
 @lru_cache(maxsize=None)
 def _d2(n):
     if n < 2:
         return float("nan")
-    Phi = st.norm.cdf
+    Phi = _phi1
     return integrate.quad(lambda x: 1 - (1 - Phi(x)) ** n - Phi(x) ** n, -12, 12, limit=200)[0]
 
 
@@ -808,7 +814,7 @@ def _d2(n):
 def _d3(n):
     if n < 2:
         return float("nan")
-    Phi = st.norm.cdf
+    Phi = _phi1
 
     def inner(x):
         Fx = Phi(x)
@@ -820,7 +826,7 @@ def _d3(n):
 def _c4(n):
     if n < 2:
         return float("nan")
-    return math.sqrt(2 / (n - 1)) * math.exp(math.lgamma(n / 2) - math.lgamma((n - 1) / 2))
+    return math.sqrt(2 / (n - 1)) * safe_exp(math.lgamma(n / 2) - math.lgamma((n - 1) / 2))
 
 
 RULE_NAMES = {

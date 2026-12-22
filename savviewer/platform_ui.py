@@ -34,3 +34,49 @@ def system_description():
         except OSError:
             name = "Linux"
     return f"{name} ({arch})"
+
+
+GRID_SIZE = 12 if IS_MAC else (9 if IS_WIN else 10)  # points; macOS draws 1 pt as 1 px, so 9 would be tiny
+
+
+def enable_high_dpi():
+    """Sharp text on Windows screens scaled to 125 % or more; call before the first window is made."""
+    if IS_WIN:
+        import ctypes
+        try:
+            ctypes.windll.shcore.SetProcessDpiAwareness(1)
+        except (AttributeError, OSError):
+            pass
+
+
+def ui_scale(widget):
+    """1.0 on a standard screen, 1.5 on one set to 150 %, and so on."""
+    return 1.0 if IS_MAC else max(1.0, widget.winfo_fpixels("1i") / 96)
+
+
+def bind_right_click(widget, fn):
+    """The secondary button is Button-2 on macOS, where Ctrl+click means the same."""
+    widget.bind("<Button-3>", fn)
+    if IS_MAC:
+        widget.bind("<Button-2>", fn)
+        widget.bind("<Control-Button-1>", fn)
+
+
+def bind_wheel(widget, fn):
+    """Call fn(steps, horizontal, event) for wheel and touchpad scrolling on every platform.
+    Windows sends multiples of 120 (less from touchpads), macOS small line counts, X11 buttons 4 and 5."""
+    acc = {False: 0.0, True: 0.0}
+
+    def wheel(e, horizontal):
+        acc[horizontal] -= e.delta if IS_MAC else e.delta / 120
+        n = int(acc[horizontal])
+        if n:
+            acc[horizontal] -= n
+            return fn(n, horizontal, e)
+
+    widget.bind("<MouseWheel>", lambda e: wheel(e, False))
+    widget.bind("<Shift-MouseWheel>", lambda e: wheel(e, True))
+    if not IS_WIN and not IS_MAC:
+        for btn, n in (("4", -1), ("5", 1)):
+            widget.bind(f"<Button-{btn}>", lambda e, n=n: fn(n, False, e))
+            widget.bind(f"<Shift-Button-{btn}>", lambda e, n=n: fn(n, True, e))

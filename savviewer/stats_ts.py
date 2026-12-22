@@ -8,7 +8,7 @@ import re
 
 import numpy as np
 import pandas as pd
-from scipy import linalg as sla, optimize, stats as st
+from scipy import linalg as sla, optimize, signal, stats as st
 
 from .stats import T, f, fi, first, fp
 from .stats2 import _save_var, _store
@@ -413,35 +413,37 @@ def _polymul(a, b_):
     return np.convolve(a, b_)
 
 
-def _arma_kalman(w, ar, ma):
-    """Exact Gaussian likelihood pieces for zero-mean ARMA via the Kalman filter.
+def _arma_exact(w, ar, ma):
+    """Exact Gaussian likelihood pieces for zero-mean ARMA (Ansley 1979; Brockwell & Davis 1991, 5.3).
     ar, ma: coefficient arrays in the convention w_t = sum ar_i w_{t-i} + a_t + sum ma_j a_{t-j}.
-    Returns (sum v^2/F, sum log F, innovations v, F)."""
-    p, q = len(ar), len(ma)
-    r = max(p, q + 1)
-    Tm = np.zeros((r, r))
-    Tm[:p, 0] = ar
-    Tm[:-1, 1:] = np.eye(r - 1)
-    R = np.zeros(r)
-    R[0] = 1
-    R[1:q + 1] = ma
-    RR = np.outer(R, R)
+    Returns (sum v^2/F, sum log F, innovations v, F), the same as a Kalman filter would give.
+    With the AR part filtered out after the first m values the covariance matrix is banded, so its
+    Cholesky factor holds the innovation variances and gives the innovations."""
+    p, q, n = len(ar), len(ma), len(w)
+    m = max(p, q)
+    phi, theta = np.zeros(m + 1), np.zeros(m + 1)
+    phi[1:p + 1] = ar
+    theta[0], theta[1:q + 1] = 1, ma
+    arp = -phi
+    arp[0] = 1
+    psi = signal.lfilter(theta, arp, np.eye(1, m + 1)[0])
+    cross = np.correlate(theta, psi, "full")[m:]        # covariance of the MA part with w, by lag
+    macov = np.correlate(theta, theta, "full")[m:]      # and with itself
+    k = np.arange(m + 1)
+    lhs = np.eye(m + 1)
+    np.subtract.at(lhs, (k[:, None], np.abs(k[:, None] - k)), phi)
     try:
-        P = sla.solve_discrete_lyapunov(Tm, RR)
-    except Exception:
+        gam = np.linalg.solve(lhs, cross)               # autocovariances of w
+        band = np.tile(macov[:, None], (1, n))          # band[h, t] = covariance of elements t + h and t
+        for t in range(min(m, n)):
+            band[:m - t, t], band[m - t:, t] = gam[:m - t], cross[m - t:]
+        low = sla.cholesky_banded(band[:n], lower=True)
+    except (np.linalg.LinAlgError, ValueError):
         return None
-    a = np.zeros(r)
-    n = len(w)
-    v = np.zeros(n)
-    F = np.zeros(n)
-    for t in range(n):
-        Ft = P[0, 0]
-        vt = w[t] - a[0]
-        v[t], F[t] = vt, Ft
-        K = P[:, 0] / Ft
-        a = Tm @ (a + K * vt)
-        P = Tm @ (P - np.outer(K, P[0])) @ Tm.T + RR
-    return float((v ** 2 / F).sum()), float(np.log(F).sum()), v, F
+    z = signal.lfilter(arp, [1.0], w)
+    z[:m] = w[:m]
+    e = sla.lapack.dtbtrs(low, z, uplo="L")[0].ravel()
+    return float(e @ e), float(2 * np.log(low[0]).sum()), e * low[0], low[0] ** 2
 
 
 def _stationary(c):
@@ -449,6 +451,15 @@ def _stationary(c):
     if not len(c) or np.all(c == 0):
         return True
     return bool(np.all(np.abs(np.roots(np.r_[-c[::-1], 1])) > 1.0001))
+
+
+def _from_free(u):
+    """Coefficients of a stationary AR (or invertible MA) polynomial from unrestricted numbers,
+    through partial autocorrelations (Durbin-Levinson)."""
+    c = np.zeros(0)
+    for r in 0.9998 * np.asarray(u) / np.sqrt(1 + np.asarray(u) ** 2):
+        c = np.r_[c - r * c[::-1], r]
+    return c
 
 
 def arima(eng, rest, b):
@@ -519,24 +530,43 @@ def arima(eng, rest, b):
             return np.abs(np.roots(np.r_[ma[::-1], 1])) if len(ma) and np.any(ma) else np.array([np.inf])
 
         def nll(par, invert=True):
+            eng.tick()
             ar, ma, mu, phi, Phi = expand(par)
             if not _stationary(np.asarray(phi)) or not _stationary(np.asarray(Phi)):
                 return 1e12
             if invert and np.any(ma_roots(ma) < 1.0001):
                 return 1e12
-            out = _arma_kalman(w - mu, ar, ma)
+            out = _arma_exact(w - mu, ar, ma)
             if out is None:
                 return 1e12
             ssq, slf, _, _ = out
             s2 = ssq / n
             return 0.5 * (n * math.log(2 * math.pi * s2) + slf + n)
 
-        x0p = np.zeros(npar)
-        if const:
-            x0p[-1] = w.mean()
-        r1 = optimize.minimize(nll, x0p, method="Nelder-Mead", options={"maxiter": 20000, "xatol": 1e-9, "fatol": 1e-12})
-        r2 = optimize.minimize(nll, r1.x, method="BFGS", options={"gtol": 1e-9})
-        par = r2.x if r2.fun <= r1.fun else r1.x
+        # search among valid models only, from several starting points; then refine in the parameters themselves
+        sizes = [p_, q_, P_, Q_]
+        centre, spread = (w.mean(), w.std() or 1.0) if const else (0.0, 1.0)
+
+        def natural(u):
+            parts = [_from_free(z) for z in np.split(u[:sum(sizes)], np.cumsum(sizes)[:-1])]
+            return np.concatenate(parts + ([centre + spread * u[-1:]] if const else []))
+        par = np.zeros(npar)
+        if npar:
+            scatter = np.random.default_rng(1).standard_t(2, size=(80 * npar, npar))
+            if const:
+                scatter[:, -1] = np.clip(scatter[:, -1] * 0.1, -1, 1)
+            starts = [np.zeros(npar)]
+            for u0 in sorted(scatter, key=lambda u: nll(natural(u))):       # the best ones that differ
+                if len(starts) < 8 and all(np.abs(u0 / np.sqrt(1 + u0 ** 2) - v0 / np.sqrt(1 + v0 ** 2)).max() > 0.3
+                                           for v0 in starts):
+                    starts.append(u0)
+            tries = [optimize.minimize(lambda u: nll(natural(u)), u0, method="BFGS", options={"gtol": 1e-4, "maxiter": 200})
+                     for u0 in starts]
+            par = natural(min(tries, key=lambda t: t.fun).x)
+        for method, opts in (("Nelder-Mead", {"maxiter": 2000, "xatol": 1e-7, "fatol": 1e-9}), ("BFGS", {"gtol": 1e-9})):
+            r1 = optimize.minimize(nll, par, method=method, options=opts) if npar else None
+            if npar and r1.fun <= nll(par):
+                par = r1.x
         L = -nll(par)
         # observed information (no invertibility penalty: the exact likelihood is defined either side)
         nl = lambda z: nll(z, invert=False)  # noqa: E731
@@ -556,7 +586,7 @@ def arima(eng, rest, b):
         se = np.where((dg > 0) & np.all(np.isfinite(H)) & (np.abs(H).max() < 1e10), np.sqrt(np.abs(dg)), np.nan)
         ar, ma, mu, _, _ = expand(par)
         boundary = bool(np.any(ma_roots(ma) < 1.01))
-        ssq, slf, v, F = _arma_kalman(w - mu, ar, ma)
+        ssq, slf, v, F = _arma_exact(w - mu, ar, ma)
         s2 = ssq / n
         names = [f"AR{j + 1}" for j in range(p_)] + [f"MA{j + 1}" for j in range(q_)] + \
             [f"SAR{j + 1}" for j in range(P_)] + [f"SMA{j + 1}" for j in range(Q_)] + (["CONSTANT"] if const else [])
@@ -567,7 +597,7 @@ def arima(eng, rest, b):
         b.table(T(f"Parameter Estimates — ARIMA({p_},{d_},{q_})" + (f"({P_},{D_},{Q_}){s}" if any(PDQ) else ""), desc),
                 ["", "Estimates", "Std Error", "T", "Approx Sig"], rows,
                 [f"Dependent: {ds.var_label(dep)}" + (" (natural log)" if logt else "") +
-                 ". Melard-type exact maximum likelihood (Kalman filter). MA terms use the sign convention "
+                 ". Melard-type exact maximum likelihood. MA terms use the sign convention "
                  "(1 - θB).", "CONSTANT is the mean of the differenced series."] +
                 (["Warning: an MA estimate is at the invertibility boundary (a unit root); the series may be "
                   "over-differenced, and standard errors are unreliable."] if boundary else []))

@@ -4,11 +4,12 @@ import re
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
+from tkinter import font as tkfont
 
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 
 from . import charts, output
-from .platform_ui import MONO, UI, accel_variants
+from .platform_ui import MONO, UI, accel_variants, bind_right_click, bind_wheel, ui_scale
 from .syntax import split_commands
 
 BG = "white"
@@ -20,7 +21,9 @@ class OutputWindow(tk.Toplevel):
         self.app = app
         self.doc = app.doc
         self.title("Output — SAV Viewer")
-        self.geometry("1100x760")
+        self.px = ui_scale(self)      # pixel sizes below are for a screen at 100 %
+        self.geometry(f"{min(int(1100 * self.px), self.winfo_screenwidth() - 40)}x"
+                      f"{min(int(760 * self.px), self.winfo_screenheight() - 90)}")
         self.protocol("WM_DELETE_WINDOW", self.withdraw)
         self.show_log = tk.BooleanVar(value=True)
         self.widget_of = {}       # outline node -> widget
@@ -82,16 +85,18 @@ class OutputWindow(tk.Toplevel):
         self.inner.bind("<Configure>", lambda e: self.canvas.configure(
             scrollregion=self.canvas.bbox("all")))
         pw.add(right, weight=5)
-        self.bind("<MouseWheel>", self._wheel)
+        bind_wheel(self, self._wheel)
 
+        self.cell_font = tkfont.Font(self, family=UI, size=9)
+        self.head_font = tkfont.Font(self, family=UI, size=9, weight="bold")
         st = ttk.Style(self)
-        st.configure("Out.Treeview", font=(UI, 9), rowheight=20)
+        st.configure("Out.Treeview", font=(UI, 9), rowheight=self.cell_font.metrics("linespace") + 5)
         st.configure("Out.Treeview.Heading", font=(UI, 9, "bold"))
 
-    def _wheel(self, e):
+    def _wheel(self, n, horizontal, e):
         if str(e.widget).startswith(str(self.outline)):
             return
-        self.canvas.yview_scroll(int(-e.delta / 120) * 3, "units")
+        (self.canvas.xview_scroll if horizontal else self.canvas.yview_scroll)(n * 3, "units")
         return "break"
 
     def _outline_open(self, flag):
@@ -121,7 +126,7 @@ class OutputWindow(tk.Toplevel):
         self.widget_of[node] = head
         if self.show_log.get() and block.syntax:
             tk.Label(self.inner, text=block.syntax, font=(MONO, 9), fg="#6A6A6A", bg=BG,
-                     justify="left", anchor="w", wraplength=950).pack(fill="x", padx=18)
+                     justify="left", anchor="w", wraplength=int(950 * self.px)).pack(fill="x", padx=18)
         for it in block.items:
             fr = tk.Frame(self.inner, bg=BG)
             fr.pack(fill="x", padx=18, pady=(8, 4), anchor="w")
@@ -146,7 +151,7 @@ class OutputWindow(tk.Toplevel):
                 tk.Label(fr, text=it.title, font=(UI, 10, "bold"), bg=BG, fg=color,
                          anchor="w").pack(anchor="w")
             tk.Label(fr, text=it.text, font=(UI, 9), bg=BG, fg=color, justify="left",
-                     anchor="w", wraplength=900).pack(anchor="w")
+                     anchor="w", wraplength=int(900 * self.px)).pack(anchor="w")
 
     def _fill_table(self, fr, it, block):
         title = tk.Label(fr, text=it.title, font=(UI, 10, "bold"), bg=BG, anchor="w")
@@ -161,9 +166,10 @@ class OutputWindow(tk.Toplevel):
                           style="Out.Treeview", selectmode="extended")
         for j, c in enumerate(cols):
             head = str(it.columns[j]) if j < len(it.columns) else ""
-            width = max([len(head)] + [len(str(r[j])) for r in rows if j < len(r)] + [2]) * 7 + 18
+            longest = sorted({str(r[j]) for r in rows if j < len(r)}, key=len)[-4:]
+            width = max([self.head_font.measure(head)] + [self.cell_font.measure(x) for x in longest]) + int(18 * self.px)
             tv.heading(c, text=head, anchor="w" if j < it.stub else "e")
-            tv.column(c, width=min(width, 420), minwidth=30, stretch=False,
+            tv.column(c, width=min(width, int(420 * self.px)), minwidth=30, stretch=False,
                       anchor="w" if j < it.stub else "e")
         for r in rows:
             vals = [str(x) for x in r] + [""] * (ncol - len(r))
@@ -175,7 +181,7 @@ class OutputWindow(tk.Toplevel):
             sb.pack(side="left", fill="y")
         for fn in it.footnotes:
             tk.Label(fr, text=fn, font=(UI, 8), fg="#555", bg=BG, anchor="w",
-                     justify="left", wraplength=900).pack(anchor="w")
+                     justify="left", wraplength=int(900 * self.px)).pack(anchor="w")
         menu = tk.Menu(self, tearoff=0)
         menu.add_command(label="Transpose rows and columns",
                          command=lambda: (it.transpose(), self._fill(fr, it, block)))
@@ -189,7 +195,7 @@ class OutputWindow(tk.Toplevel):
         menu.add_command(label="Copy table (paste into Excel/Word)", command=lambda: self._copy(it))
         menu.add_command(label="Delete table", command=lambda: self._delete_item(it, fr, block))
         for w in (tv, title):
-            w.bind("<Button-3>", lambda e: menu.tk_popup(e.x_root, e.y_root))
+            bind_right_click(w, lambda e: menu.tk_popup(e.x_root, e.y_root))
         tv.bind("<Double-1>", lambda e: self._edit_cell(e, tv, it, fr, block))
 
     def _hide_rows(self, tv, it, fr, block):
@@ -245,7 +251,7 @@ class OutputWindow(tk.Toplevel):
         menu.add_command(label="Save image as…", command=lambda: self._save_png(it))
         menu.add_separator()
         menu.add_command(label="Delete chart", command=lambda: self._delete_item(it, fr, block))
-        w.bind("<Button-3>", lambda e: menu.tk_popup(e.x_root, e.y_root))
+        bind_right_click(w, lambda e: menu.tk_popup(e.x_root, e.y_root))
         w.bind("<Double-1>", lambda e: self._edit_chart(it, fr, block))
 
     def _edit_chart(self, it, fr, block):
@@ -473,7 +479,7 @@ class SyntaxWindow(tk.Toplevel):
         self.app = app
         self.path = None
         self.title("Syntax Editor — SAV Viewer")
-        self.geometry("900x600")
+        self.geometry(f"{int(900 * ui_scale(self))}x{int(600 * ui_scale(self))}")
         self.protocol("WM_DELETE_WINDOW", self.withdraw)
         mb = tk.Menu(self)
         fm = tk.Menu(mb, tearoff=0)

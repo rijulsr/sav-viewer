@@ -14,6 +14,7 @@ from scipy import optimize, stats as st
 from .stats import T, conf_level, f, fi, first, fp, levels, pct, split_by
 from .stats2 import _kw, _save_var, _status_spec, _store, _zc
 from .syntax import SyntaxError_, sub_dict, tokens
+from .data import exp as safe_exp
 
 
 def _num(text, key, default):
@@ -34,12 +35,30 @@ def _main_vars(eng, text):
     return deps, facs, covs
 
 
+MAX_PARAMS = 1000
+
+
+def many_levels(levs, n):
+    """Advice when a continuous variable seems to have been used as a factor."""
+    many = [v for v, lv in levs.items() if len(lv) > max(10, n / 20)]
+    if not many:
+        return "Remove some effects or interactions."
+    return (f"{', '.join(many)} {'has' if len(many) == 1 else 'have'} many different values: a measurement such as age "
+            "belongs under Covariates, or can be grouped first with Transform > Visual binning.")
+
+
 def _ind_design(data, facs, covs, levs, intercept=True, terms=None):
     """Indicator (dummy) coding with the LAST level redundant, as in GLM-type procedures.
     Returns X (without redundant columns), parameter names, term -> columns and the list of
     full parameter names with a 'redundant' flag (for parameter tables)."""
     n = len(data)
     terms = terms or [(v,) for v in facs] + [(c,) for c in covs]
+    size = sum(math.prod(len(levs[v]) for v in t if v in facs) for t in terms)
+    if size > MAX_PARAMS:
+        raise SyntaxError_(f"This model would need {size:,} parameters, which is too many to estimate. "
+                           + many_levels(levs, n))
+    ind = {(v, l): (data[v].to_numpy() == l).astype(float) for v in facs for l in levs[v]}
+    ind.update({(v, None): data[v].to_numpy(float) for t in terms for v in t if v not in facs})
     cols, names, tcols, full = [], [], {}, []
     if intercept:
         cols.append(np.ones(n))
@@ -57,7 +76,7 @@ def _ind_design(data, facs, covs, levs, intercept=True, terms=None):
             red = any(l is not None and l == levs[v][-1] for v, l in p)
             col = np.ones(n)
             for v, l in p:
-                col = col * ((data[v].to_numpy() == l).astype(float) if l is not None else data[v].to_numpy(float))
+                col = col * ind[v, l]
             label = "*".join(f"[{v}={l}]" if l is not None else v for v, l in p)
             full.append((label, red, len(cols) if not red else None))
             if not red:
@@ -234,9 +253,9 @@ def pplot(eng, rest, b):
             elif dist == "LNORMAL":
                 lx = np.log(x[x > 0])
                 mu, sg = lx.mean(), lx.std(ddof=1)
-                ppf = lambda q: st.lognorm.ppf(q, sg, scale=math.exp(mu))  # noqa: E731
-                cdf = lambda z: st.lognorm.cdf(z, sg, scale=math.exp(mu))  # noqa: E731
-                params = [["Lognormal Distribution", "Scale", f(math.exp(mu), 3)], ["", "Shape", f(sg, 3)]]
+                ppf = lambda q: st.lognorm.ppf(q, sg, scale=safe_exp(mu))  # noqa: E731
+                cdf = lambda z: st.lognorm.cdf(z, sg, scale=safe_exp(mu))  # noqa: E731
+                params = [["Lognormal Distribution", "Scale", f(safe_exp(mu), 3)], ["", "Shape", f(sg, 3)]]
             else:
                 raise SyntaxError_(f"PPLOT: distribution {dist} is not supported (NORMAL, EXPONENTIAL, UNIFORM, LNORMAL)")
             b.table(T(f"Estimated Distribution Parameters — {ds.var_label(v)}", desc), ["", "", ds.var_label(v)],
@@ -306,8 +325,8 @@ def _num_hess(fun, x, eps=1e-5):
 
 
 def _pseudo_r2(ll, ll0, n):
-    cs = 1 - math.exp(2 * (ll0 - ll) / n)
-    nk = cs / (1 - math.exp(2 * ll0 / n))
+    cs = 1 - safe_exp(2 * (ll0 - ll) / n)
+    nk = cs / (1 - safe_exp(2 * ll0 / n))
     mf = 1 - ll / ll0 if ll0 else float("nan")
     return [["Cox and Snell", f(cs, 3)], ["Nagelkerke", f(nk, 3)], ["McFadden", f(mf, 3)]]
 
@@ -589,8 +608,8 @@ def nomreg(eng, rest, b):
                     est, s_ = B[a, col], se[a * p + col]
                     w = (est / s_) ** 2 if s_ > 0 else float("nan")
                     rows.append([head, lab, f(est, 3), f(s_, 3), f(w, 3), "1", fp(st.chi2.sf(w, 1))] +
-                                (["", "", ""] if col == 0 else [f(math.exp(est), 3), f(math.exp(est - z * s_), 3),
-                                                               f(math.exp(est + z * s_), 3)]))
+                                (["", "", ""] if col == 0 else [f(safe_exp(est), 3), f(safe_exp(est - z * s_), 3),
+                                                               f(safe_exp(est + z * s_), 3)]))
             b.table(T("Parameter Estimates", desc),
                     [ds.var_label(dep) + "(a)", "", "B", "Std. Error", "Wald", "df", "Sig.", "Exp(B)",
                      f"{conf * 100:g}% CI for Exp(B) Lower", "Upper"], rows,
@@ -763,11 +782,11 @@ def genlin(eng, rest, b):
         k = k_fix
         if nb_mle:
             def prof(lk):
-                kk = math.exp(lk)
+                kk = safe_exp(lk)
                 _, mu_, _ = _irls(y, X, "NEGBIN", link, kk)
                 return -_genlin_ll("NEGBIN", y, mu_, 1, kk)
             r = optimize.minimize_scalar(prof, bounds=(-12, 5), method="bounded", options={"xatol": 1e-9})
-            k = math.exp(r.x)
+            k = safe_exp(r.x)
         beta, mu, info = _irls(y, X, fam, link, k)
         dev = float(_dev(fam, y, mu, k).sum())
         varf = (lambda m: m + k * m ** 2) if fam == "NEGBIN" else FAMILIES[fam]["var"]
@@ -782,9 +801,9 @@ def genlin(eng, rest, b):
             elif fam == "NORMAL":
                 phi = dev / n
             else:
-                phi = optimize.minimize_scalar(lambda lp: -_genlin_ll(fam, y, mu, math.exp(lp)),
+                phi = optimize.minimize_scalar(lambda lp: -_genlin_ll(fam, y, mu, safe_exp(lp)),
                                                bounds=(-20, 20), method="bounded", options={"xatol": 1e-10}).x
-                phi = math.exp(phi)
+                phi = safe_exp(phi)
         else:
             phi = 1.0
             if scale_m == "DEVIANCE":
@@ -819,14 +838,14 @@ def genlin(eng, rest, b):
         if intercept and p > 1:
             b0, mu0, _ = _irls(y, X[:, :1], fam, link, k)
             if has_scale and fam != "NORMAL" and scale_m == "MLE":
-                phi0 = math.exp(optimize.minimize_scalar(lambda lp: -_genlin_ll(fam, y, mu0, math.exp(lp)),
+                phi0 = safe_exp(optimize.minimize_scalar(lambda lp: -_genlin_ll(fam, y, mu0, safe_exp(lp)),
                                                          bounds=(-20, 20), method="bounded").x)
             elif fam == "NORMAL" and scale_m == "MLE":
                 phi0 = float(((y - mu0) ** 2).mean())
             else:
                 phi0 = phi
             if nb_mle:
-                r0 = optimize.minimize_scalar(lambda lk: -_genlin_ll("NEGBIN", y, _irls(y, X[:, :1], "NEGBIN", link, math.exp(lk))[1], 1, math.exp(lk)),
+                r0 = optimize.minimize_scalar(lambda lk: -_genlin_ll("NEGBIN", y, _irls(y, X[:, :1], "NEGBIN", link, safe_exp(lk))[1], 1, safe_exp(lk)),
                                               bounds=(-12, 5), method="bounded")
                 ll0 = -r0.fun
             else:
@@ -866,7 +885,7 @@ def genlin(eng, rest, b):
                 w = (bb / s_) ** 2 if s_ > 0 else float("nan")
                 r_ = [lab, f(bb, 3), f(s_, 3), f(bb - z * s_, 3), f(bb + z * s_, 3), f(w, 3), "1", fp(st.chi2.sf(w, 1))]
                 if exp_ok:
-                    r_ += [f(math.exp(bb), 3), f(math.exp(bb - z * s_), 3), f(math.exp(bb + z * s_), 3)]
+                    r_ += [f(safe_exp(bb), 3), f(safe_exp(bb - z * s_), 3), f(safe_exp(bb + z * s_), 3)]
                 rows.append(r_)
             if has_scale:
                 rows.append(["(Scale)", f(phi, 3)] + [""] * (9 if exp_ok else 6))

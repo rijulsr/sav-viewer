@@ -14,6 +14,7 @@ from scipy import stats as st
 from .stats import T, f, fi, fp, pct
 from .stats2 import _kw
 from .syntax import SyntaxError_, sub_dict, tokens
+from .data import exp as safe_exp
 
 NUM = re.compile(r"^\s*[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?\s*%?\s*$")
 
@@ -148,6 +149,7 @@ def run_bootstrapped(eng, fn, rest, block, spec):
         ds.df.loc[act.index, "__bw__"] = counts
         ds.weight_var = "__bw__"
         sb = Block("bootstrap", "")
+        eng.tick()
         try:
             fn(eng, rest_r, sb)
         except Exception:  # a failed replicate (e.g. a singular resample) is skipped
@@ -326,7 +328,7 @@ def _hetero_rows(fit, cl):
             else:
                 selh = math.sqrt(1 / (2 * (N - 2)) * (1 - 1 / (3 * (N - 2) ** 2)))
             lh = math.sqrt(max(H2, 1e-300))
-            LH, UH = math.exp(math.log(lh) - z * selh) ** 2, math.exp(math.log(lh) + z * selh) ** 2
+            LH, UH = safe_exp(math.log(lh) - z * selh) ** 2, safe_exp(math.log(lh) + z * selh) ** 2
             rows += [["H²", f"{f(H2, 3)}  ({f(LH, 3)} to {f(UH, 3)})"],
                      ["I² (%)", f"{pct(100 * I2)}  ({pct(100 * max(0, 1 - 1 / LH))} to {pct(100 * max(0, 1 - 1 / UH))})"]]
         else:
@@ -502,7 +504,7 @@ def meta(eng, rest, b):
             if X.shape[1] == 1:
                 raise SyntaxError_("META REGRESSION needs /COVARIATES or /FACTORS")
         logscale = es.startswith("LOG")
-        tr = (lambda x: math.exp(x)) if logscale else None
+        tr = (lambda x: safe_exp(x)) if logscale else None
         mname = model if method not in ("IV", "MH", "PETO") else "FIXED"
         fit = _meta_fit(theta, v, X, mname, method if mname == "RANDOM" else "DL", kh, cl)
         zc, pfun = _crit(fit, cl)
@@ -638,31 +640,31 @@ def _effects(bt, th, s2, a1, a0, ms, cs, mb, yb):
         if not mb:
             m1 = lin + b1 * a1
             m0 = lin + b1 * a0
-            ORc = math.exp((t1 + t3 * ms) * da)
-            ORn = math.exp((t1 + t3 * (lin + b1 * a0) + t3 * t2 * s2) * da + 0.5 * t3 ** 2 * s2 * (a1 ** 2 - a0 ** 2))
-            ORi = math.exp((t2 * b1 + t3 * b1 * a1) * da)
-            ORp = math.exp((t2 * b1 + t3 * b1 * a0) * da)
-            kap = math.exp(t2 * ms + t3 * a0 * ms - (t2 + t3 * a0) * m0 - 0.5 * (t2 + t3 * a0) ** 2 * s2)
+            ORc = safe_exp((t1 + t3 * ms) * da)
+            ORn = safe_exp((t1 + t3 * (lin + b1 * a0) + t3 * t2 * s2) * da + 0.5 * t3 ** 2 * s2 * (a1 ** 2 - a0 ** 2))
+            ORi = safe_exp((t2 * b1 + t3 * b1 * a1) * da)
+            ORp = safe_exp((t2 * b1 + t3 * b1 * a0) * da)
+            kap = safe_exp(t2 * ms + t3 * a0 * ms - (t2 + t3 * a0) * m0 - 0.5 * (t2 + t3 * a0) ** 2 * s2)
             base = -t2 * ms - t3 * a0 * ms
             ph1 = t1 * da + base + (t2 + t3 * a1) * m1 + 0.5 * (t2 + t3 * a1) ** 2 * s2
             ph2 = base + (t2 + t3 * a0) * m1 + 0.5 * (t2 + t3 * a0) ** 2 * s2
             ph3 = t1 * da + base + (t2 + t3 * a1) * m0 + 0.5 * (t2 + t3 * a1) ** 2 * s2
             ph4 = base + (t2 + t3 * a0) * m0 + 0.5 * (t2 + t3 * a0) ** 2 * s2
-            ORim = math.exp(ph1) - math.exp(ph2) - math.exp(ph3) + math.exp(ph4)
-            ORir = math.exp(ph3) - math.exp(ph4) - ORc + 1
+            ORim = safe_exp(ph1) - safe_exp(ph2) - safe_exp(ph3) + safe_exp(ph4)
+            ORir = safe_exp(ph3) - safe_exp(ph4) - ORc + 1
         else:
-            P = lambda a_, ab: math.exp(t2 + t3 * a_ + lin + b1 * ab)
+            P = lambda a_, ab: safe_exp(t2 + t3 * a_ + lin + b1 * ab)
             F0, F1, F2, F3 = P(a1, a1), P(a1, a0), P(a0, a0), P(a0, a1)
-            S0, S1 = math.exp(lin + b1 * a1), math.exp(lin + b1 * a0)
-            ORc = math.exp((t1 + t3 * ms) * da)
-            ORn = (1 + F1) / (1 + F2) * math.exp(t1 * da)
+            S0, S1 = safe_exp(lin + b1 * a1), safe_exp(lin + b1 * a0)
+            ORc = safe_exp((t1 + t3 * ms) * da)
+            ORn = (1 + F1) / (1 + F2) * safe_exp(t1 * da)
             ORi = (1 + S1) * (1 + F0) / ((1 + S0) * (1 + F1))
             ORp = (1 + S1) * (1 + F3) / ((1 + S0) * (1 + F2))
-            kap = math.exp(t2 * ms + t3 * a0 * ms) * (1 + S1) / (1 + F2)
+            kap = safe_exp(t2 * ms + t3 * a0 * ms) * (1 + S1) / (1 + F2)
             I1, I2 = t1 * da - t2 * ms - t3 * a0 * ms, -t2 * ms - t3 * a0 * ms
-            ORim = (math.exp(I1) * (1 + F0) / (1 + S0) - math.exp(I2) * (1 + F3) / (1 + S0)
-                    - math.exp(I1) * (1 + F1) / (1 + S1) + math.exp(I2) * (1 + F2) / (1 + S1))
-            ORir = math.exp(I1) * (1 + F1) / (1 + S1) - math.exp(I2) * (1 + F2) / (1 + S1) - ORc + 1
+            ORim = (safe_exp(I1) * (1 + F0) / (1 + S0) - safe_exp(I2) * (1 + F3) / (1 + S0)
+                    - safe_exp(I1) * (1 + F1) / (1 + S1) + safe_exp(I2) * (1 + F2) / (1 + S1))
+            ORir = safe_exp(I1) * (1 + F1) / (1 + S1) - safe_exp(I2) * (1 + F2) / (1 + S1) - ORc + 1
         ORt = ORn * ORi
         out.update({"OR CDE": ORc, "OR NDE": ORn, "OR NIE": ORi, "OR TE": ORt, "OR PIE": ORp})
         eTE, eCDE, eIm, eIr, ePIE = ORt - 1, kap * (ORc - 1), kap * ORim, kap * ORir, ORp - 1
@@ -747,7 +749,7 @@ def mediate(eng, rest, b):
                 se = math.sqrt(cv[j, j])
                 zz = est[j] / se
                 rows.append([nm, f(est[j], 4), f(se, 4), f(zz, 3), fp(2 * st.norm.sf(abs(zz)))] +
-                            ([f(math.exp(est[j]), 4)] if "logistic" in title else []))
+                            ([f(safe_exp(est[j]), 4)] if "logistic" in title else []))
             b.table(T(title, desc), ["Parameter", "B", "Std. Error", "Z", "Sig."] + (["Exp(B)"] if "logistic" in title else []), rows)
         base = _effects(bt, th, s2, a1, a0, ms, cs, mb, yb)
         z = st.norm.ppf(1 - (1 - cl / 100) / 2)
@@ -790,7 +792,7 @@ def mediate(eng, rest, b):
             se = math.sqrt(max(float(grads[k] @ Sig @ grads[k]), 0))
             if k.startswith("OR "):
                 lse = se / v_ if v_ > 0 else float("nan")
-                lo, hi = math.exp(math.log(v_) - z * lse), math.exp(math.log(v_) + z * lse)
+                lo, hi = safe_exp(math.log(v_) - z * lse), safe_exp(math.log(v_) + z * lse)
                 zz = math.log(v_) / lse if lse > 0 else float("nan")
             else:
                 lo, hi = v_ - z * se, v_ + z * se

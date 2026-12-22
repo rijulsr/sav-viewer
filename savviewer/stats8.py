@@ -452,6 +452,7 @@ def multiple_imputation(eng, rest, b):
             its = 1
         tr = {v: [] for v in trace}
         for it in range(its):
+            eng.tick()
             for v in (order if method == "MONOTONE" else imputable):
                 mk = miss[v].to_numpy()
                 pv = preds[v] if method == "FCS" else [u for u in preds[v] if u in full_order[:full_order.index(v)]]

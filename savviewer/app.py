@@ -1,12 +1,13 @@
 """Main window: Data Editor (Data View + Variable View) and the analysis menus."""
 
 import json
-import math
 import os
 import sys
+import time
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
+from tkinter import font as tkfont
 
 import numpy as np
 import pandas as pd
@@ -17,20 +18,20 @@ from . import dialogs3 as D3
 from . import dialogs4 as D4
 from . import dialogs5 as D5
 from . import dialogs6 as D6
-from .data import MEASURES, OPEN_TYPES, OPTIONS, SAVE_TYPES, Dataset, Var
+from .data import OPEN_TYPES, OPTIONS, SAVE_TYPES, Dataset, Var
+from .dataview import DataModel, VarModel, confirm_list
+from .grid import Grid
 from .output import OutputDoc
 from . import PROJECT_URL, __version__
-from .platform_ui import ASSETS, IS_MAC, UI, accel_variants, system_description
+from .platform_ui import ASSETS, IS_MAC, UI, accel_variants, enable_high_dpi, system_description, ui_scale
 from .outwin import OutputWindow, SyntaxWindow
-from .syntax import Engine, q
+from .syntax import Engine, Stopped, q
 
-PAGE = 500
 # Per-user settings (recent files, display options) live outside the program folder, so that they
 # never end up in a copy or repository of the code.
 _CFG_DIR = Path(os.environ.get("APPDATA") or os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "SAVViewer"
 SETTINGS = _CFG_DIR / "settings.json"
 _OLD_SETTINGS = Path(__file__).resolve().parent.parent / "settings.json"  # pre-1.0 location, read once
-VAR_COLS = ["Name", "Type", "Width", "Decimals", "Label", "Values", "Missing", "Measure"]
 
 
 class App(tk.Tk):
@@ -42,20 +43,23 @@ class App(tk.Tk):
             self.iconphoto(True, self._icon)
         except tk.TclError:
             pass
-        self.geometry("1280x760")
+        k = ui_scale(self)
+        self.geometry(f"{min(int(1280 * k), int(self.winfo_screenwidth() * .95))}x"
+                      f"{min(int(760 * k), int(self.winfo_screenheight() * .85))}")
         self.ds = Dataset()
         self.doc = OutputDoc()
         self.engine = Engine(lambda: self.ds, self.doc)
         self.engine.on_data_change = lambda: None
+        self.engine.tick = self._working
+        self._work = None
         self.engine.on_new_dataset = self._set_dataset
         self.doc.listeners.append(self._on_block)
         self.undo_stack = []
         self.dialog_memory = {}
-        self.page = 0
         self.show_labels = tk.BooleanVar(value=False)
         self.outwin = None
         self.synwin = None
-        self._editor = None
+        self._error_win = None
         self._new_output = False
         self.recent = []
         self._load_settings()
@@ -78,8 +82,7 @@ class App(tk.Tk):
             st.theme_use("vista" if sys.platform == "win32" else ("aqua" if IS_MAC else "clam"))
         except tk.TclError:
             pass
-        st.configure("Data.Treeview", rowheight=22, font=(UI, 9))
-        st.configure("Data.Treeview.Heading", font=(UI, 9, "bold"))
+        st.configure("Treeview", rowheight=tkfont.nametofont("TkDefaultFont").metrics("linespace") + 6)
 
     def _load_settings(self):
         try:
@@ -120,10 +123,15 @@ class App(tk.Tk):
         A(mb, "Edit", [
             ("Undo", self.undo, "Ctrl+Z"),
             None,
+            ("Cut", lambda: self.current_grid().cut(), "Ctrl+X"),
+            ("Copy", lambda: self.current_grid().copy(), "Ctrl+C"),
+            ("Copy with variable names", lambda: self.data_grid.copy(heading=True)),
+            ("Paste", lambda: self.current_grid().paste(), "Ctrl+V"),
+            None,
             ("Insert variable", self.insert_variable),
             ("Insert case", self.insert_case),
             ("Delete selected case(s)", self.delete_cases),
-            ("Delete selected variable(s) (Variable View)", self.delete_variables),
+            ("Delete selected variable(s)", self.delete_variables),
             None,
             ("Find…", self.find_dialog, "Ctrl+F"),
             ("Go to case…", self.goto_case_dialog, "Ctrl+G"),
@@ -140,27 +148,27 @@ class App(tk.Tk):
         A(mb, "Data", [
             ("Define variable properties (Variable View)", lambda: self.nb.select(1)),
             None,
-            ("Sort cases…", lambda: D.sort_cases(self)),
-            ("Split file…", lambda: D.split_file(self)),
-            ("Weight cases…", lambda: D.weight_cases(self)),
-            ("Select cases…", lambda: D.SelectCasesDialog(self)),
+            ("Sort cases…", lambda: self._need_data(D.sort_cases)),
+            ("Split file…", lambda: self._need_data(D.split_file)),
+            ("Weight cases…", lambda: self._need_data(D.weight_cases)),
+            ("Select cases…", lambda: self._need_data(D.SelectCasesDialog)),
             None,
             ("Go to case…", self.goto_case_dialog)])
 
         A(mb, "Transform", [
-            ("Compute variable…", lambda: D.ComputeDialog(self)),
+            ("Compute variable…", lambda: self._need_data(D.ComputeDialog)),
             None,
-            ("Recode into same variables…", lambda: D.RecodeDialog(self, False)),
-            ("Recode into different variables…", lambda: D.RecodeDialog(self, True)),
-            ("Automatic recode…", lambda: D.autorecode(self)),
-            ("Visual binning…", lambda: D.visual_binning(self)),
-            ("Rank cases…", lambda: D2.rank_cases(self)),
+            ("Recode into same variables…", lambda: self._need_data(lambda a: D.RecodeDialog(a, False))),
+            ("Recode into different variables…", lambda: self._need_data(lambda a: D.RecodeDialog(a, True))),
+            ("Automatic recode…", lambda: self._need_data(D.autorecode)),
+            ("Visual binning…", lambda: self._need_data(D.visual_binning)),
+            ("Rank cases…", lambda: self._need_data(D2.rank_cases)),
             None,
-            ("Replace missing values…", lambda: D2.replace_missing(self)),
+            ("Replace missing values…", lambda: self._need_data(D2.replace_missing)),
             ("Optimal binning…", lambda: self._need_data(D6.optimal_binning)),
-            ("Create time series…", lambda: D2.create_series(self)),
+            ("Create time series…", lambda: self._need_data(D2.create_series)),
             None,
-            ("Date and time wizard…", lambda: D.date_wizard(self))])
+            ("Date and time wizard…", lambda: self._need_data(D.date_wizard))])
 
         am = tk.Menu(mb, tearoff=0)
         self.sub(am, "Power analysis", [("Means, proportions, correlation, ANOVA…", D2.power),
@@ -234,10 +242,10 @@ class App(tk.Tk):
         mb.add_cascade(label="Analyze", menu=am)
 
         gm = tk.Menu(mb, tearoff=0)
-        gm.add_command(label="Chart Builder…", command=lambda: D.chart_builder(self))
+        gm.add_command(label="Chart Builder…", command=lambda: self._need_data(D.chart_builder))
         gm.add_separator()
         for t in ["Bar", "Clustered bar", "Line", "Pie", "Histogram", "Scatter", "Boxplot", "Error bar"]:
-            gm.add_command(label=f"{t}…", command=lambda t=t: D.chart_builder(self, t))
+            gm.add_command(label=f"{t}…", command=lambda t=t: self._need_data(lambda a: D.chart_builder(a, t)))
         mb.add_cascade(label="Graphs", menu=gm)
 
         A(mb, "Window", [
@@ -265,7 +273,7 @@ class App(tk.Tk):
             elif it[1] is None:
                 m.add_cascade(label=it[0])
             else:
-                m.add_command(label=it[0], command=it[1], accelerator=it[2] if len(it) > 2 else "")
+                m.add_command(label=it[0], command=self._after_edit(it[1]), accelerator=it[2] if len(it) > 2 else "")
         mb.add_cascade(label=label, menu=m)
         return m
 
@@ -276,12 +284,23 @@ class App(tk.Tk):
                 m.add_separator()
                 continue
             lab, fn = item
-            m.add_command(label=lab, command=(lambda f=fn: self._need_data(f)) if need_data else (lambda f=fn: f(self)))
+            run = (lambda f=fn: self._need_data(f)) if need_data else (lambda f=fn: f(self))
+            m.add_command(label=lab, command=self._after_edit(run))
         parent.add_cascade(label=label, menu=m)
 
+    def finish_edits(self):
+        """Store a cell that is still being typed in. False if the entry was not accepted."""
+        return all(g.finish_edit(refocus=False) for g in (self.data_grid, self.var_grid))
+
+    def _after_edit(self, fn):
+        return lambda: fn() if self.finish_edits() else None
+
     def _need_data(self, fn):
-        if not self.ds.names:
-            messagebox.showinfo("No data", "Open a data file first (File > Open data).", parent=self)
+        if not self.finish_edits():
+            return
+        if not self.ds.names or not len(self.ds.df):
+            messagebox.showinfo("No data yet", "Type some data into the cells, paste it from a spreadsheet, or open "
+                                "a file (File > Open data).", parent=self)
             return
         fn(self)
 
@@ -300,33 +319,23 @@ class App(tk.Tk):
         self.nb.add(dv, text="  Data View  ")
         bar = ttk.Frame(dv)
         bar.pack(fill="x", padx=4, pady=3)
-        for txt, fn in [("⏮", lambda: self.goto_page(0)), ("◀", lambda: self.goto_page(self.page - 1))]:
-            ttk.Button(bar, text=txt, width=3, command=fn).pack(side="left")
-        self.page_lbl = ttk.Label(bar, text="", width=26, anchor="center")
-        self.page_lbl.pack(side="left")
-        for txt, fn in [("▶", lambda: self.goto_page(self.page + 1)), ("⏭", lambda: self.goto_page(10 ** 9))]:
-            ttk.Button(bar, text=txt, width=3, command=fn).pack(side="left")
+        self.cell_name = ttk.Label(bar, width=24, anchor="w", relief="groove", padding=(5, 2))
+        self.cell_name.pack(side="left")
         ttk.Checkbutton(bar, text="Value labels", variable=self.show_labels,
-                        command=self.render_page).pack(side="left", padx=12)
-        ttk.Label(bar, text="Double-click a cell to edit • right-click a column heading for quick "
-                            "analyses", foreground="#666").pack(side="left", padx=8)
-        self.data_tree = self._tree(dv)
-        self.data_tree.tag_configure("off", foreground="#A0A0A0")
-        self.data_tree.bind("<Double-1>", self._data_dbl)
-        self.data_tree.bind("<Button-3>", self._data_right)
+                        command=self.render_page).pack(side="right", padx=8)
+        self.cell_value = ttk.Label(bar, anchor="w", relief="groove", padding=(5, 2))
+        self.cell_value.pack(side="left", fill="x", expand=True, padx=(4, 8))
+        self.data_grid = Grid(dv, DataModel(self))
+        self.data_grid.pack(fill="both", expand=True)
         # ----- Variable View -----
         vv = ttk.Frame(self.nb)
         self.nb.add(vv, text="  Variable View  ")
-        ttk.Label(vv, text="Double-click a cell to edit. Select rows and press Delete to remove variables.",
-                  foreground="#666").pack(anchor="w", padx=6, pady=3)
-        self.var_tree = self._tree(vv)
-        self.var_tree["columns"] = VAR_COLS
-        widths = [150, 80, 60, 70, 300, 260, 140, 90]
-        for c, w in zip(VAR_COLS, widths):
-            self.var_tree.heading(c, text=c)
-            self.var_tree.column(c, width=w, stretch=c in ("Label", "Values"))
-        self.var_tree.bind("<Double-1>", self._var_dbl)
-        self.var_tree.bind("<Delete>", lambda e: self.delete_variables())
+        ttk.Label(vv, text="One row per variable. Type a name in an empty row to add one; double-click a cell to "
+                  "change it.", foreground="#666").pack(anchor="w", padx=6, pady=5)
+        self.var_grid = Grid(vv, VarModel(self))
+        self.var_grid.pack(fill="both", expand=True)
+        self.nb.bind("<<NotebookTabChanged>>", self._tab_changed)
+        self.data_grid.on_touch = self.var_grid.on_touch = self.hide_welcome
         # ----- status -----
         sf = ttk.Frame(self)
         sf.pack(fill="x", side="bottom")
@@ -335,31 +344,82 @@ class App(tk.Tk):
         self.status_r = ttk.Label(sf, text="", anchor="e")
         self.status_r.pack(side="right", padx=8)
 
-    def _tree(self, parent):
-        fr = ttk.Frame(parent)
-        fr.pack(fill="both", expand=True)
-        t = ttk.Treeview(fr, show="headings", selectmode="extended", style="Data.Treeview")
-        ys = ttk.Scrollbar(fr, orient="vertical", command=t.yview)
-        xs = ttk.Scrollbar(fr, orient="horizontal", command=t.xview)
-        t.configure(yscrollcommand=ys.set, xscrollcommand=xs.set)
-        t.grid(row=0, column=0, sticky="nsew")
-        ys.grid(row=0, column=1, sticky="ns")
-        xs.grid(row=1, column=0, sticky="ew")
-        fr.rowconfigure(0, weight=1)
-        fr.columnconfigure(0, weight=1)
-        return t
+    def current_grid(self):
+        return self.var_grid if self.nb.index("current") == 1 else self.data_grid
+
+    def _tab_changed(self, _e=None):
+        if self.finish_edits():
+            self.current_grid().cv.focus_set()
+        else:  # an entry was not accepted: go back to it
+            self.nb.select(0 if self.data_grid._ed is not None else 1)
+
+    def show_cell_info(self):
+        """Cell reference and full content of the cursor cell, above the Data View."""
+        if not hasattr(self, "data_grid"):
+            return
+        (r, c), ds, g = self.data_grid.cur, self.ds, self.data_grid
+        name = ds.names[c] if c < len(ds.names) else ""
+        r0, r1, c0, c1 = g.selection()
+        size = f"  ({r1 - r0 + 1:,} × {c1 - c0 + 1:,})" if (r0, c0) != (r1, c1) else ""
+        self.cell_name.config(text=f"{r + 1:,} : {name}{size}" if name else f"{r + 1:,} :{size}")
+        text = ""
+        if name and r < len(ds.df):
+            val = ds.df.iat[r, c]
+            text = ds.full_text(name, val)
+            lab = ds.value_label(name, val, "labels") if ds.vars[name].values else None
+            if lab and str(lab) != text:
+                text = f"{text}   ({lab})"
+        self.cell_value.config(text=" ".join(text.split())[:300])
 
     def _bind_keys(self):
         for seq, fn in [("<Control-o>", self.open_dialog), ("<Control-s>", self.save),
                         ("<Control-n>", self.new_data), ("<Control-z>", self.undo),
                         ("<Control-f>", self.find_dialog), ("<Control-g>", self.goto_case_dialog)]:
             for s_ in accel_variants(seq):
-                self.bind(s_, lambda e, f=fn: f())
+                self.bind(s_, lambda e, f=self._after_edit(fn): f())
         for s_ in accel_variants("<Control-l>"):
             self.bind(s_, lambda e: (self.show_labels.set(not self.show_labels.get()), self.render_page()))
 
+    def report_callback_exception(self, exc, val, tb):
+        """An unexpected error in any window. The installed program has no console, so without this the
+        error would be invisible and the program would just seem to ignore the click."""
+        import traceback
+        text = "".join(traceback.format_exception(exc, val, tb))
+        if sys.stderr is not None:
+            sys.stderr.write(text)
+        try:
+            self.config(cursor="")
+            if self._error_win is not None and self._error_win.winfo_exists():
+                return
+            self._error_win = w = tk.Toplevel(self)
+            w.title("Something went wrong")
+            w.transient(self)
+            fr = ttk.Frame(w, padding=14)
+            fr.pack(fill="both", expand=True)
+            ttk.Label(fr, text="Something went wrong", font=(UI, 12, "bold")).pack(anchor="w")
+            ttk.Label(fr, justify="left", wraplength=560, text="SAV Viewer could not finish that step. Your data is "
+                      "still open; it is a good idea to save a copy now (File > Save as).\n\nPlease report it so it can "
+                      "be fixed. The details below may help; check that they contain nothing confidential before "
+                      "you paste them into the report.").pack(anchor="w", pady=(4, 8))
+            box = tk.Text(fr, width=86, height=10, wrap="none", font=("TkFixedFont",))
+            details = f"SAV Viewer {__version__}, {system_description()}\n\n{text}"
+            box.insert("1.0", details)
+            box.see("end")
+            box.config(state="disabled")
+            box.pack(fill="both", expand=True)
+            bf = ttk.Frame(fr)
+            bf.pack(anchor="e", pady=(10, 0))
+            ttk.Button(bf, text="Copy details", command=lambda: (self.clipboard_clear(),
+                                                                 self.clipboard_append(details))).pack(side="left", padx=3)
+            ttk.Button(bf, text="Report a problem…", command=lambda: self.report_issue("bug")).pack(side="left", padx=3)
+            ttk.Button(bf, text="Close", command=w.destroy).pack(side="left", padx=3)
+        except tk.TclError:  # the program is closing
+            pass
+
     # ================================================================ file
     def _confirm_discard(self):
+        if not self.finish_edits():
+            return False
         if self.ds.dirty and self.ds.names:
             r = messagebox.askyesnocancel("Unsaved changes", "Save changes to the current data first?",
                                           parent=self)
@@ -376,51 +436,48 @@ class App(tk.Tk):
 
     # ================================================================ welcome page
     def show_welcome(self):
-        """Start page with plain first steps, shown until data is opened (Help > Getting started)."""
+        """Card with plain first steps on top of the empty sheet (Help > Getting started). Clicking or
+        typing in the sheet closes it."""
         self.hide_welcome()
         bg, blue, grey = "#FFFFFF", "#1F4FA8", "#5F6368"
-        fr = tk.Frame(self, bg=bg)
-        fr.place(x=0, y=0, relwidth=1, relheight=1)
+        fr = tk.Frame(self, bg=bg, highlightthickness=1, highlightbackground="#9DB2D3")
+        fr.place(relx=0.5, rely=0.52, anchor="center")
         self._welcome_fr = fr
+        x = tk.Label(fr, text="✕", font=(UI, 12), fg=grey, bg=bg, cursor="hand2", padx=10, pady=4)
+        x.place(relx=1, y=0, anchor="ne")
+        x.bind("<Button-1>", lambda e: self.hide_welcome())
         inner = tk.Frame(fr, bg=bg)
-        inner.place(relx=0.5, rely=0.5, anchor="center")
+        inner.pack(padx=44, pady=(18, 20))
         icon = getattr(self, "_icon", None)
         if icon is not None:
-            self._welcome_logo = icon.subsample(6)
+            self._welcome_logo = icon.subsample(8)
             tk.Label(inner, image=self._welcome_logo, bg=bg).pack()
-        tk.Label(inner, text="Welcome to SAV Viewer", font=(UI, 20, "bold"), fg=blue, bg=bg).pack(pady=(6, 2))
+        tk.Label(inner, text="Welcome to SAV Viewer", font=(UI, 17, "bold"), fg=blue, bg=bg).pack(pady=(4, 0))
         tk.Label(inner, text="Open, edit and analyse data files. Everything stays on this computer.",
-                 font=(UI, 11), fg=grey, bg=bg).pack(pady=(0, 10))
+                 font=(UI, 10), fg=grey, bg=bg).pack(pady=(0, 10))
         st = ttk.Style(self)
-        st.configure("Welcome.TButton", font=(UI, 12), padding=(18, 5))
+        st.configure("Welcome.TButton", font=(UI, 11), padding=(16, 4))
         has_data = bool(self.ds.names)
         choices = [("Open a data file…", ".sav, .zsav, .por, Excel, CSV or Stata", self.open_dialog),
                    ("Try it with sample data", "A made-up study of 210 people to explore", self.open_sample),
-                   ("Back to my data" if has_data else "Start with an empty sheet",
-                    "Close this page" if has_data else "Type in your own data", self.hide_welcome)]
-        for i, (title, sub, fn) in enumerate(choices):
-            b = ttk.Button(inner, text=title, style="Welcome.TButton", width=26, command=fn)
-            b.pack(pady=(2, 0))
-            if i == 0:
-                b.focus_set()
+                   ("Back to my data" if has_data else "Start with an empty sheet", "Close this card" if has_data else
+                    "Type in the cells, or paste from a spreadsheet", self.hide_welcome)]
+        for title, sub, fn in choices:
+            ttk.Button(inner, text=title, style="Welcome.TButton", width=26, command=fn).pack(pady=(2, 0))
             tk.Label(inner, text=sub, font=(UI, 9), fg=grey, bg=bg).pack(pady=(0, 4))
         recent = [r for r in self.recent if Path(r).exists()][:3]
         if recent:
-            tk.Label(inner, text="Recent files", font=(UI, 10, "bold"), bg=bg).pack(pady=(6, 0))
+            tk.Label(inner, text="Recent files", font=(UI, 10, "bold"), bg=bg).pack(pady=(4, 0))
             for r in recent:
                 lk = tk.Label(inner, text=Path(r).name, font=(UI, 10, "underline"), fg=blue, bg=bg,
                               cursor="hand2")
                 lk.pack()
                 lk.bind("<Button-1>", lambda e, r=r: self.open_data(r))
-        steps = tk.Frame(inner, bg=bg)
-        steps.pack(pady=(16, 0))
-        for n, txt in enumerate(["Open your data", "Choose an analysis from the\nAnalyze or Graphs menu",
-                                 "Results appear in the Output window;\nexport them to Word, Excel or PDF"], 1):
-            cell = tk.Frame(steps, bg=bg)
-            cell.pack(side="left", padx=14, anchor="n")
-            tk.Label(cell, text=str(n), font=(UI, 14, "bold"), fg="#FFFFFF", bg=blue, width=2).pack()
-            tk.Label(cell, text=txt, font=(UI, 9), fg=grey, bg=bg, justify="center").pack(pady=(4, 0))
+        tk.Label(inner, text="Then choose an analysis from the Analyze or Graphs menu. Results appear in the\n"
+                 "Output window, where you can export them to Word, Excel or PDF.", font=(UI, 9), fg=grey,
+                 bg=bg).pack(pady=(10, 0))
         self.bind("<Escape>", lambda e: self.hide_welcome())
+        self.data_grid.cv.focus_set()
 
     def report_issue(self, kind):
         """Open the project's problem / suggestion form in the web browser, with the version and
@@ -447,6 +504,7 @@ class App(tk.Tk):
             self._welcome_fr.destroy()
             self._welcome_fr = None
             self.unbind("<Escape>")
+            self.current_grid().cv.focus_set()
 
     def open_sample(self):
         """Open the built-in synthetic dataset. It is not tied to a file, so Save asks where to keep it."""
@@ -520,12 +578,16 @@ class App(tk.Tk):
     def _set_dataset(self, ds):
         self.ds = ds
         self.undo_stack.clear()
-        self.page = 0
+        self.data_grid.refresh(reset=True)
+        self.var_grid.refresh(reset=True)
+        self.nb.select(0)
         self.refresh_all()
         if ds.names:
             self.hide_welcome()
 
     def save(self):
+        if not self.finish_edits():
+            return False
         if not self.ds.names:
             return True
         if self.ds.path and self.ds.path.suffix.lower() in (".sav", ".zsav"):
@@ -533,7 +595,10 @@ class App(tk.Tk):
         return self.save_as()
 
     def save_as(self):
+        if not self.finish_edits():
+            return False
         if not self.ds.names:
+            messagebox.showinfo("Save", "There is no data to save yet.", parent=self)
             return False
         init = (self.ds.source.stem if getattr(self.ds, "source", None) else "untitled") + ".sav"
         p = filedialog.asksaveasfilename(parent=self, defaultextension=".sav", filetypes=SAVE_TYPES,
@@ -559,23 +624,66 @@ class App(tk.Tk):
 
     # ================================================================ syntax / output
     def run_syntax(self, text):
+        if not self.finish_edits():
+            return 1
         snap = self.ds.snapshot()
         version = self.ds.version
         start = len(self.doc.blocks)
         self.config(cursor="watch")
         self.update_idletasks()
+        self._work = {"start": time.monotonic(), "last": 0.0, "win": None, "stop": False}
         try:
             errors = self.engine.run(text)
+        except Exception:
+            self.refresh_all()
+            raise
         finally:
+            win, self._work = self._work["win"], None
+            if win is not None and win.winfo_exists():
+                win.grab_release()
+                win.destroy()
             self.config(cursor="")
         if self.ds.version != version:
             self.undo_stack.append(snap)
             del self.undo_stack[:-15]
         new = self.doc.blocks[start:]
-        if any(it.kind in ("table", "chart", "error") for b in new for it in b.items):
+        if any(it.kind != "text" or it.title != "Log" for b in new for it in b.items):
             self.show_output()
         self.refresh_all()
         return errors
+
+    def _working(self):
+        """Keeps the window alive during a long computation and offers a Stop button after 3 seconds."""
+        w, now = self._work, time.monotonic()
+        if w is None or now - w["last"] < 0.1 or now - w["start"] < 3:
+            return
+        w["last"] = now
+        if w["win"] is None:
+            def stop():
+                w["stop"] = True
+                button.config(text="Stopping…", state="disabled")
+            w["win"] = win = tk.Toplevel(self)
+            win.title("Working…")
+            win.transient(self)
+            win.resizable(False, False)
+            fr = ttk.Frame(win, padding=16)
+            fr.pack()
+            w["label"] = ttk.Label(fr, width=44)
+            w["label"].pack(anchor="w", pady=(0, 10))
+            button = ttk.Button(fr, text="Stop", command=stop)
+            button.pack(anchor="e")
+            win.protocol("WM_DELETE_WINDOW", stop)
+            win.bind("<Escape>", lambda e: stop())
+            win.geometry(f"+{self.winfo_rootx() + self.winfo_width() // 3}+{self.winfo_rooty() + self.winfo_height() // 3}")
+            win.update_idletasks()
+            try:
+                win.grab_set()      # nothing else can be changed while the analysis is running
+            except tk.TclError:
+                pass
+        w["label"].config(text=f"This analysis takes a while ({now - w['start']:.0f} seconds so far).")
+        self.update()
+        if w["stop"]:
+            raise Stopped
 
     def paste_syntax(self, text):
         self.show_syntax()
@@ -619,11 +727,20 @@ class App(tk.Tk):
         self.ds.dirty = True
         self.ds.version += 1
 
+    def roll_back(self):
+        """Take back a step that failed half-way."""
+        dirty = self.ds.dirty
+        self.ds.restore(self.undo_stack.pop())
+        self.ds.dirty = dirty
+
+    def data_changed(self):
+        self.mark_changed()
+        self.refresh_all()
+
     # ================================================================ rendering
     def refresh_all(self):
-        self._setup_columns()
-        self.render_page()
-        self.render_variables()
+        self.data_grid.refresh()
+        self.var_grid.refresh()
         self.refresh_status()
 
     def refresh_status(self):
@@ -640,30 +757,11 @@ class App(tk.Tk):
         bits.append(f"{len(ds.df):,} cases × {len(ds.names)} variables")
         self.status_r.config(text="   |   ".join(bits))
         if not ds.names:
-            self.status.config(text="File > Open data (Ctrl+O), or Edit > Insert variable to start a new dataset.")
+            self.status.config(text="Click a cell and type, paste from a spreadsheet (Ctrl+V), or open a file (Ctrl+O).")
         elif not self.status.cget("text").startswith("Saved"):
             self.status.config(text=str(ds.source) if getattr(ds, "source", None) else "")
 
-    def _setup_columns(self):
-        t = self.data_tree
-        t.delete(*t.get_children())
-        cols = ["#"] + self.ds.names
-        t["columns"] = [f"c{i}" for i in range(len(cols))]
-        for i, name in enumerate(cols):
-            t.heading(f"c{i}", text=name)
-            v = self.ds.vars.get(name)
-            w = 56 if i == 0 else max(70, min(200, 8 * max(len(name), v.width if v else 6) + 16))
-            t.column(f"c{i}", width=w, minwidth=40, stretch=False,
-                     anchor="e" if (i == 0 or (v and v.type != "string")) else "w")
-
-    def n_pages(self):
-        return max(1, math.ceil(len(self.ds.df) / PAGE))
-
-    def goto_page(self, p):
-        self.page = max(0, min(p, self.n_pages() - 1))
-        self.render_page()
-
-    def _cell(self, col, val):
+    def cell_text(self, col, val):
         if val is None or (not isinstance(val, str) and pd.isna(val)):
             return ""
         if self.show_labels.get():
@@ -673,293 +771,72 @@ class App(tk.Tk):
         return self.ds.format_value(col, val)
 
     def render_page(self):
-        self._close_editor()
-        t = self.data_tree
-        t.delete(*t.get_children())
-        df = self.ds.df
-        if df.empty and not len(df.columns):
-            self.page_lbl.config(text="no data")
-            return
-        start = self.page * PAGE
-        end = min(start + PAGE, len(df))
-        active = self.ds.active_mask().to_numpy() if self.ds.filter_var else None
-        cols = list(df.columns)
-        sub = df.iloc[start:end]
-        for pos, row in enumerate(sub.itertuples(index=False, name=None), start=start):
-            off = active is not None and not active[pos]
-            vals = [f"{'⊘ ' if off else ''}{pos + 1}"] + [self._cell(c, v) for c, v in zip(cols, row)]
-            t.insert("", "end", iid=str(pos), values=vals, tags=("off",) if off else ())
-        self.page_lbl.config(text=f"cases {start + 1:,}–{end:,} of {len(df):,}" if end else "no cases")
+        """Redraw the Data View, e.g. after switching value labels on or off."""
+        self.finish_edits()
+        self.data_grid.refresh()
 
-    def render_variables(self):
-        t = self.var_tree
-        t.delete(*t.get_children())
-        for n in self.ds.names:
-            v = self.ds.vars[n]
-            vals = "; ".join(f"{k:g}={l}" if isinstance(k, float) else f"{k}={l}" for k, l in v.values.items())
-            miss = ", ".join(self._fmt_m(r) for r in v.missing)
-            t.insert("", "end", iid=n, values=[n, v.type.title(), v.width,
-                                               "" if v.decimals is None else v.decimals, v.label,
-                                               vals or "None", miss or "None", v.measure.title()])
-
-    @staticmethod
-    def _fmt_m(r):
-        f = lambda x: f"{x:g}" if isinstance(x, float) else str(x)
-        if r["lo"] == r["hi"]:
-            return f(r["lo"])
-        lo = "LO" if r["lo"] <= -1e299 else f(r["lo"])
-        hi = "HI" if r["hi"] >= 1e299 else f(r["hi"])
-        return f"{lo} – {hi}"
-
-    # ================================================================ Data View editing
-    def _close_editor(self):
-        if self._editor is not None:
-            self._editor.destroy()
-            self._editor = None
-
-    def _data_dbl(self, e):
-        t = self.data_tree
-        if t.identify_region(e.x, e.y) != "cell":
-            return
-        row, col = t.identify_row(e.y), t.identify_column(e.x)
-        if row and col and col != "#1":
-            self._edit_cell(row, int(col[1:]) - 1)
-
-    def _edit_cell(self, iid, ci):
-        self._close_editor()
-        t = self.data_tree
-        if ci < 1 or ci > len(self.ds.names) or not t.exists(iid):
-            return
-        col = self.ds.names[ci - 1]
-        t.see(iid)
-        self.update_idletasks()
-        bbox = t.bbox(iid, f"#{ci + 1}")
-        if not bbox:
-            return
-        pos = int(iid)
-        cur = self._cell(col, self.ds.df.iat[pos, ci - 1])
-        var = self.ds.vars[col]
-        if self.show_labels.get() and var.values:
-            ed = ttk.Combobox(t, values=[str(l) for l in var.values.values()])
-        else:
-            ed = ttk.Entry(t)
-        ed.place(x=bbox[0], y=bbox[1], width=max(bbox[2], 90), height=bbox[3])
-        ed.insert(0, cur)
-        ed.select_range(0, "end")
-        ed.focus_set()
-        self._editor = ed
-
-        def commit(move=None):
-            text = ed.get()
-            if text != cur:
-                try:
-                    val = self.ds.parse_value(col, text, use_labels=self.show_labels.get())
-                except (ValueError, TypeError):
-                    messagebox.showwarning("Invalid value", f"'{text}' is not valid for {col} "
-                                           f"({var.type}).", parent=self)
-                    ed.focus_set()
-                    return
-                self.push_undo()
-                df = self.ds.df
-                if var.type == "numeric":
-                    df[col] = df[col].astype(float)
-                df.iat[pos, ci - 1] = val
-                self.mark_changed()
-                t.set(iid, f"#{ci + 1}", self._cell(col, df.iat[pos, ci - 1]))
-                self.refresh_status()
-            self._close_editor()
-            if move == "down" and pos + 1 < len(self.ds.df):
-                nxt = str(pos + 1)
-                if not t.exists(nxt):
-                    self.goto_page(self.page + 1)
-                self._edit_cell(nxt, ci)
-            elif move == "right" and ci < len(self.ds.names):
-                self._edit_cell(iid, ci + 1)
-
-        ed.bind("<Return>", lambda e: commit("down"))
-        ed.bind("<Tab>", lambda e: (commit("right"), "break")[1])
-        ed.bind("<Escape>", lambda e: self._close_editor())
-        ed.bind("<FocusOut>", lambda e: self.after(10, lambda: commit() if self._editor is ed else None))
-
-    def _data_right(self, e):
-        t = self.data_tree
-        region = t.identify_region(e.x, e.y)
-        col = t.identify_column(e.x)
-        ci = int(col[1:]) - 1 if col else 0
-        m = tk.Menu(self, tearoff=0)
-        if region == "heading" and ci >= 1:
-            name = self.ds.names[ci - 1]
-            m.add_command(label=f"Sort ascending by {name}",
-                          command=lambda: self.run_syntax(f"SORT CASES BY {name} (A)."))
-            m.add_command(label=f"Sort descending by {name}",
-                          command=lambda: self.run_syntax(f"SORT CASES BY {name} (D)."))
-            m.add_separator()
-            m.add_command(label="Frequencies", command=lambda: self.run_syntax(
-                f"FREQUENCIES VARIABLES={name}."))
-            if self.ds.vars[name].type == "numeric":
-                m.add_command(label="Descriptive statistics", command=lambda: self.run_syntax(
-                    f"DESCRIPTIVES VARIABLES={name} /STATISTICS=MEAN STDDEV MIN MAX SKEWNESS."))
-                m.add_command(label="Histogram", command=lambda: self.run_syntax(
-                    f"GRAPH /HISTOGRAM(NORMAL)={name}."))
-            m.add_separator()
-            m.add_command(label="Variable properties…", command=lambda: (
-                self.nb.select(1), self.var_tree.selection_set(name), self.var_tree.see(name)))
-        else:
-            row = t.identify_row(e.y)
-            if row and row not in t.selection():
-                t.selection_set(row)
-            m.add_command(label="Insert case here", command=lambda: self.insert_case(int(row) if row else None))
-            m.add_command(label="Delete selected case(s)", command=self.delete_cases)
-            m.add_separator()
-            m.add_command(label="Copy selected rows", command=self.copy_rows)
-        m.tk_popup(e.x_root, e.y_root)
-
-    def copy_rows(self):
-        sel = sorted(int(i) for i in self.data_tree.selection())
-        if not sel:
-            return
-        sub = self.ds.df.iloc[sel]
-        self.clipboard_clear()
-        self.clipboard_append(sub.to_csv(sep="\t", index=False))
-
+    # ================================================================ cases and variables
     def insert_case(self, at=None):
-        if not self.ds.names:
-            messagebox.showinfo("Insert case", "Define at least one variable first (Edit > Insert variable).",
-                                parent=self)
-            return
+        """Blank case above the cursor (after the last case if the cursor is below the data)."""
+        n = len(self.ds.df)
+        at = min(self.data_grid.selection()[0] if at is None else at, n)
         self.push_undo()
-        df = self.ds.df
-        blank = pd.DataFrame([{c: ("" if self.ds.vars[c].type == "string" else np.nan) for c in df.columns}])
-        if at is None:
-            sel = self.data_tree.selection()
-            at = int(sel[0]) if sel else len(df)
-        self.ds.df = pd.concat([df.iloc[:at], blank.astype(df.dtypes.to_dict(), errors="ignore"),
-                                df.iloc[at:]], ignore_index=True)
-        self.mark_changed()
-        self.goto_page(at // PAGE)
-        self.refresh_status()
-        if self.data_tree.exists(str(at)):
-            self.data_tree.selection_set(str(at))
-            self.data_tree.see(str(at))
+        if not self.ds.names:
+            self.ds.new_var()
+        self.ds.insert_rows(at)
+        self.data_changed()
+        self.nb.select(0)
+        self.data_grid.select(at, self.data_grid.cur[1])
 
     def delete_cases(self):
-        sel = sorted(int(i) for i in self.data_tree.selection())
-        if not sel:
-            messagebox.showinfo("Delete cases", "Select one or more rows in Data View first.", parent=self)
+        rows = self.data_grid.rows_selected() if self.nb.index("current") == 0 else []
+        if not rows:
+            messagebox.showinfo("Delete cases", "Select one or more cases in the Data View first (click the row "
+                                "numbers).", parent=self)
             return
-        if not messagebox.askyesno("Delete cases", f"Delete {len(sel)} case(s)? (Ctrl+Z to undo)", parent=self):
+        what = f"case {rows[0] + 1:,}" if len(rows) == 1 else f"{len(rows):,} cases ({rows[0] + 1:,}–{rows[-1] + 1:,})"
+        if not messagebox.askyesno("Delete cases", f"Delete {what}? (Ctrl+Z to undo)", parent=self):
             return
         self.push_undo()
-        self.ds.df = self.ds.df.drop(index=self.ds.df.index[sel]).reset_index(drop=True)
-        self.mark_changed()
-        self.render_page()
-        self.refresh_status()
+        self.ds.df = self.ds.df.drop(index=self.ds.df.index[rows]).reset_index(drop=True)
+        self.data_changed()
+        self.data_grid.select(rows[0], self.data_grid.cur[1])
 
     def insert_variable(self):
+        """New empty variable before the cursor (after the last one if the cursor is past the data)."""
+        g = self.current_grid()
+        at = min(g.selection()[0 if g is self.var_grid else 2], len(self.ds.names))
         self.push_undo()
-        i = 1
-        while self.ds.find(f"VAR{i:05d}"):
-            i += 1
-        name = f"VAR{i:05d}"
-        n = len(self.ds.df)
-        if not self.ds.names:
-            self.ds.df = pd.DataFrame({name: pd.Series(dtype=float)})
-            self.ds.vars = {name: Var(name, "numeric", "F8.2")}
-        else:
-            self.ds.add_var(name, pd.Series(np.full(n, np.nan), index=self.ds.df.index),
-                            Var(name, "numeric", "F8.2"))
-        self.mark_changed()
-        self.refresh_all()
-        self.nb.select(1)
-        self.var_tree.selection_set(name)
-        self.var_tree.see(name)
+        name = self.ds.new_var(at=at)
+        self.data_changed()
+        g.select(at, 0) if g is self.var_grid else g.select(g.cur[0], at)
+        self.status.config(text=f"Added {name}. Rename it in the Variable View.")
 
     def delete_variables(self):
-        sel = list(self.var_tree.selection())
-        if not sel:
-            messagebox.showinfo("Delete variables", "Select variables in Variable View first.", parent=self)
+        g = self.current_grid()
+        picked = g.rows_selected() if g is self.var_grid else g.cols_selected()
+        names = [self.ds.names[i] for i in picked]
+        if not names:
+            messagebox.showinfo("Delete variables", "Select one or more variables first (click the column headings, "
+                                "or the row numbers in the Variable View).", parent=self)
             return
-        if not messagebox.askyesno("Delete variables", f"Delete {', '.join(sel)}? (Ctrl+Z to undo)", parent=self):
+        if not messagebox.askyesno("Delete variables", f"Delete {confirm_list(names)}? (Ctrl+Z to undo)", parent=self):
             return
         self.push_undo()
-        for n in sel:
+        for n in names:
             self.ds.delete_var(n)
-        self.mark_changed()
-        self.refresh_all()
+        self.data_changed()
+        g.select(picked[0], 0) if g is self.var_grid else g.select(g.cur[0], picked[0])
 
-    # ================================================================ Variable View editing
-    def _var_dbl(self, e):
-        t = self.var_tree
-        row, col = t.identify_row(e.y), t.identify_column(e.x)
-        if not row or not col:
+    def show_variable(self, i):
+        self.nb.select(1)
+        self.var_grid.select(i, 0)
+
+    def rename_dialog(self, name):
+        new = simpledialog.askstring("Rename variable", f"New name for {name}:", initialvalue=name, parent=self)
+        if new is None or not new.strip() or new.strip() == name:
             return
-        field = VAR_COLS[int(col[1:]) - 1]
-        name = row
-        v = self.ds.vars[name]
-
-        def apply(fn):
-            self.push_undo()
-            try:
-                fn()
-            except ValueError as ex:
-                self.undo_stack.pop()
-                messagebox.showwarning("Variable View", str(ex), parent=self)
-                return
-            self.mark_changed()
-            self.refresh_all()
-            self.nb.select(1)
-
-        if field == "Type":
-            D.TypeDialog(self, name, lambda t_: apply(lambda: self.ds.set_type(name, t_)))
-        elif field == "Values":
-            D.ValueLabelsDialog(self, name, lambda labels: apply(lambda: setattr(v, "values", labels)))
-        elif field == "Missing":
-            D.MissingDialog(self, name, lambda miss: apply(lambda: setattr(v, "missing", miss)))
-        elif field == "Measure":
-            self._inline(row, col, v.measure, lambda s: apply(lambda: setattr(v, "measure", s.lower())),
-                         choices=[m.title() for m in MEASURES])
-        elif field == "Name":
-            def rename(s):
-                apply(lambda: self.ds.rename_var(name, s.strip()))
-            self._inline(row, col, name, rename)
-        elif field == "Label":
-            self._inline(row, col, v.label, lambda s: apply(lambda: setattr(v, "label", s)))
-        elif field == "Width":
-            self._inline(row, col, str(v.width), lambda s: apply(lambda: v.set_format(width=int(s))))
-        elif field == "Decimals":
-            if v.type != "numeric":
-                return
-            self._inline(row, col, str(v.decimals or 0), lambda s: apply(lambda: v.set_format(decimals=int(s))))
-
-    def _inline(self, row, col, cur, done, choices=None):
-        t = self.var_tree
-        bbox = t.bbox(row, col)
-        if not bbox:
-            return
-        ed = ttk.Combobox(t, values=choices, state="readonly") if choices else ttk.Entry(t)
-        ed.place(x=bbox[0], y=bbox[1], width=max(bbox[2], 100), height=bbox[3])
-        if choices:
-            ed.set(cur.title())
-        else:
-            ed.insert(0, cur)
-            ed.select_range(0, "end")
-        ed.focus_set()
-        state = {"done": False}
-
-        def ok(_e=None):
-            if state["done"]:
-                return
-            state["done"] = True
-            val = ed.get()
-            ed.destroy()
-            if val != cur and (val != cur.title() or not choices):
-                done(val)
-
-        ed.bind("<Return>", ok)
-        ed.bind("<Escape>", lambda e: (state.update(done=True), ed.destroy()))
-        ed.bind("<FocusOut>", ok)
-        if choices:
-            ed.bind("<<ComboboxSelected>>", ok)
+        self.var_grid.model.commit(self.ds.names.index(name), 0, new)
 
     # ================================================================ find / go to
     def goto_case_dialog(self):
@@ -970,13 +847,9 @@ class App(tk.Tk):
         if n:
             self.show_case(n - 1)
 
-    def show_case(self, pos):
+    def show_case(self, pos, col=None):
         self.nb.select(0)
-        self.goto_page(pos // PAGE)
-        iid = str(pos)
-        if self.data_tree.exists(iid):
-            self.data_tree.selection_set(iid)
-            self.data_tree.see(iid)
+        self.data_grid.select(pos, self.data_grid.cur[1] if col is None else col)
 
     def find_dialog(self):
         if not self.ds.names:
@@ -1012,7 +885,7 @@ class App(tk.Tk):
                     else str(self.ds.vars[col].values.get(val, "")).lower()
                 if s == txt or s in lab or (isinstance(val, str) and s in val.lower()):
                     state["from"] = pos
-                    self.show_case(pos)
+                    self.show_case(pos, df.columns.get_loc(col))
                     msg.config(text=f"Found at case {pos + 1}.")
                     return
             msg.config(text="Not found.")
@@ -1060,6 +933,10 @@ def _selftest():
                 fn(doc, Path(td) / f"out.{ext}")
         app = App()
         app.update()
+        app.data_grid.model.commit(0, 0, "5")
+        app.data_grid.model.commit(1, 1, "text")
+        app.update()
+        assert app.ds.df.shape == (2, 2) and app.data_grid.cv.find_all(), "data grid"
         app.destroy()
         print("selftest ok")
         return 0
@@ -1076,6 +953,7 @@ def main():
         sys.exit(_selftest())
     # macOS may pass a '-psn_...' process serial number; ignore any option-like argument
     args = [a for a in sys.argv[1:] if not a.startswith("-")]
+    enable_high_dpi()
     app = App(args[0] if args else None)
     if IS_MAC:
         # Finder sends double-clicked / dropped documents as an Apple Event, not as argv

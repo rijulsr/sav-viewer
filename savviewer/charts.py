@@ -13,7 +13,42 @@ CHART_TYPES = ["Bar", "Clustered bar", "Line", "Pie", "Histogram", "Scatter", "B
                "Error bar"]
 
 
+failures = []   # charts that could not be drawn for an unknown reason (looked at by the tests)
+
+
+def has_data(spec):
+    """False when there is nothing to draw, e.g. every value is missing."""
+    def any_finite(vals):
+        v = np.asarray(list(vals), dtype=float)
+        return bool(np.isfinite(v).any())
+    t = spec["type"]
+    if t in ("bar", "line", "pie"):
+        ok = bool(spec["cats"]) and any(any_finite(vals) for _, vals in spec["series"])
+        return ok and (t != "pie" or float(np.nansum(np.asarray(spec["series"][0][1], dtype=float))) > 0)
+    if t in ("hist", "qq"):
+        return any_finite(spec["values"])
+    if t in ("scatter", "box"):
+        return any(any_finite(g[1]) for g in spec["groups"])
+    if t == "errorbar":
+        return any_finite(spec["means"])
+    return True
+
+
 def render(spec, size=(6.4, 4.3)):
+    """Figure for a chart specification; a figure with a short message if there is nothing to draw."""
+    try:
+        if has_data(spec):
+            return _render(spec, size)
+        text = "There are no valid data to plot."
+    except Exception as e:  # noqa: BLE001 - a chart must not stop the rest of the output
+        failures.append(e)
+        text = f"This chart could not be drawn with these data.\n({type(e).__name__}: {e})"
+    fig = Figure(figsize=size, dpi=100)
+    fig.text(0.5, 0.5, text, ha="center", va="center", fontsize=10, color="#555555", wrap=True)
+    return fig
+
+
+def _render(spec, size):
     fig = Figure(figsize=size, dpi=100)
     ax = fig.add_subplot(111)
     t = spec["type"]

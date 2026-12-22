@@ -15,6 +15,7 @@ from scipy import stats as st
 from .stats import (T, _scores, conf_level, f, fi, first, fp, group_spec, levels, pct,
                     split_by)
 from .syntax import SyntaxError_, keywords, sub_dict, subcommands, tokens
+from .data import exp as safe_exp
 
 
 # ---------------------------------------------------------------- helpers
@@ -517,8 +518,8 @@ def coxreg(eng, rest, b):
             for j in ix:
                 wald = (beta[j] / se[j]) ** 2
                 rows.append([names[j], f(beta[j], 3), f(se[j], 3), f(wald, 3), "1", fp(st.chi2.sf(wald, 1)),
-                             f(math.exp(beta[j]), 3), f(math.exp(beta[j] - z * se[j]), 3),
-                             f(math.exp(beta[j] + z * se[j]), 3)])
+                             f(safe_exp(beta[j]), 3), f(safe_exp(beta[j] - z * se[j]), 3),
+                             f(safe_exp(beta[j] + z * se[j]), 3)])
         b.table(T("Variables in the Equation", desc),
                 ["", "B", "SE", "Wald", "df", "Sig.", "Exp(B)", f"{conf * 100:g}% CI for Exp(B) Lower", "Upper"], rows)
         b.table(T("Covariate Means", desc), ["", "Mean"], [[nm, f(m, 3)] for nm, m in zip(names, means)])
@@ -659,7 +660,7 @@ def rank(eng, rest, b):
         for j, (v, asc) in enumerate(specs):
             x = ds.numeric(v).where(act)
             key = pd.Series("", index=x.index) if not byv else \
-                ds.df[byv].astype(str).agg("|".join, axis=1).where(pd.concat([ds.clean(bv) for bv in byv], axis=1).notna().all(axis=1))
+                ds.df[byv].apply(lambda s: s.map(str)).agg("|".join, axis=1).where(pd.concat([ds.clean(bv) for bv in byv], axis=1).notna().all(axis=1))
             R = x.groupby(key).rank(method=method, ascending=asc)
             W = x.groupby(key).transform("count")
             if fname == "RANK":
@@ -851,8 +852,8 @@ def crosstab_extras(ds, r, c, ct, obs, sts, desc, b):
             rows = []
             def add(lbl, val, se):
                 if val > 0 and np.isfinite(val) and np.isfinite(se):
-                    rows.append([lbl, f(val, 3), f(math.exp(math.log(val) - 1.96 * se), 3),
-                                 f(math.exp(math.log(val) + 1.96 * se), 3)])
+                    rows.append([lbl, f(val, 3), f(safe_exp(math.log(val) - 1.96 * se), 3),
+                                 f(safe_exp(math.log(val) + 1.96 * se), 3)])
                 else:
                     rows.append([lbl, f(val, 3), "", ""])
             with np.errstate(divide="ignore", invalid="ignore"):
@@ -1718,11 +1719,11 @@ def curvefit(eng, rest, b):
                 df1, df2 = deg, len(yy) - deg - 1
                 F = (r2 / df1) / ((1 - r2) / df2) if r2 < 1 else float("inf")
                 if m == "COMPOUND":
-                    params = [math.exp(bb[0]), math.exp(bb[1])]
+                    params = [safe_exp(bb[0]), safe_exp(bb[1])]
                 elif m in ("POWER", "GROWTH", "S"):
-                    params = [math.exp(bb[0]) if m == "POWER" else bb[0], bb[1]]
+                    params = [safe_exp(bb[0]) if m == "POWER" else bb[0], bb[1]]
                 elif m == "EXPONENTIAL":
-                    params = [math.exp(bb[0]), bb[1]]
+                    params = [safe_exp(bb[0]), bb[1]]
                 else:
                     params = list(bb)
                 rows.append([m.title(), f(r2, 3), f(F, 3), fi(df1), fi(df2), fp(st.f.sf(F, df1, df2))] +
@@ -1946,6 +1947,9 @@ def npar_extra(eng, ds, name, body, b):
             cols = []
             for v in names:
                 x = ds.numeric(v, g).dropna().to_numpy()
+                if not len(x):
+                    cols.append(["", "0", "0", "0", "0", "", ""])
+                    continue
                 cut = {"MEDIAN": np.median(x), "MEAN": x.mean(), "MODE": pd.Series(x).mode().iloc[0]}.get(cutk) if cutk in ("MEDIAN", "MEAN", "MODE") else float(cutk)
                 s = x >= cut
                 n1, n2 = int((~s).sum()), int(s.sum())
@@ -2056,6 +2060,10 @@ def npar_extra(eng, ds, name, body, b):
                 lv = levels(ds, gvar, g[ok])
                 tab = np.array([[((x > med) & (gv == l) & ok).sum() for l in lv], [((x <= med) & (gv == l) & ok).sum() for l in lv]])
                 if tab.shape[1] < 2:
+                    continue
+                if not tab.sum(axis=1).all():  # e.g. most cases share the highest value
+                    b.text(T(f"Median Test — {ds.var_label(dep)}", desc),
+                           f"Not computed: no cases lie above the median ({f(med, 3)}), so there is nothing to compare.")
                     continue
                 chi, p, df, _ = st.chi2_contingency(tab, correction=tab.shape[1] == 2)
                 b.table(T(f"Median Test — {ds.var_label(dep)}", desc), ["", *[ds.value_label(gvar, l) for l in lv]],

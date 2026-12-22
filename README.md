@@ -7,8 +7,8 @@ Everything runs on your own computer; the program makes no network connections.
 
 ## Features
 
-- **Data Editor** with Data View and Variable View: labels, value labels, missing values, measure
-  levels, weights, filters and split files.
+- **Data Editor** with Data View and Variable View, where you type and paste as in a spreadsheet:
+  labels, value labels, missing values, measure levels, weights, filters and split files.
 - **Transformations:** compute, recode, rank, date and time functions, sort and select cases,
   replace missing values and optimal binning.
 - **Analyses:** descriptive statistics, crosstabs, t tests, ANOVA and GLM, regression (linear,

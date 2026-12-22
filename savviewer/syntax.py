@@ -2,6 +2,8 @@
 the dispatcher. Every dialog builds syntax and runs it through Engine.run()."""
 
 import re
+import traceback
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -122,12 +124,34 @@ def keywords(text):
     return {t.upper() for t in tokens(text) if not is_quoted(t)}
 
 
+class Stopped(BaseException):
+    """The user pressed Stop. Not an Exception, so that "skip what fails" loops do not swallow it."""
+
+
+def explain(command, e):
+    """Error text for the output: our own messages as they are, anything else in plain words."""
+    raised_in = traceback.extract_tb(e.__traceback__)[-1].filename if e.__traceback__ else ""
+    ours = "savviewer" in Path(raised_in).parts and not re.match(r"could not convert|invalid literal", str(e))
+    if isinstance(e, (SyntaxError_, expr.ExprError)) or (isinstance(e, ValueError) and ours and
+                                                         not isinstance(e, np.linalg.LinAlgError)):
+        text = str(e)
+        return text if text.upper().startswith(command.upper() + ":") else f"{command}: {text}"
+    if isinstance(e, np.linalg.LinAlgError):
+        why = ("some of the chosen variables carry the same information, one of them never changes, or a group has "
+               "too few cases. Try leaving out a variable or combining small groups")
+    else:
+        why = ("this usually means too few valid cases, a variable with only missing values, or one that never "
+               "changes. Check the chosen variables with Frequencies or Descriptives")
+    return f"{command}: this analysis could not be completed with these data; {why}. [{type(e).__name__}: {e}]"
+
+
 class Engine:
     def __init__(self, app_ds, output):
         self.get_ds = app_ds            # callable returning the current Dataset
         self.out = output
         self.on_data_change = None
         self.on_new_dataset = None
+        self.tick = lambda: None        # called often by long computations; may raise Stopped
 
     @property
     def ds(self):
@@ -186,9 +210,12 @@ class Engine:
             b = self.out.new_block(name.title(), cmd + ".")
             try:
                 handler(rest, b)
-            except (SyntaxError_, expr.ExprError, ValueError, KeyError, TypeError,
-                    ZeroDivisionError, np.linalg.LinAlgError) as e:
-                b.error(f"{name}: {e}")
+            except Stopped:
+                b.error(f"{name}: stopped before it was finished.")
+                self.out.notify(b)
+                return errors + 1
+            except Exception as e:  # noqa: BLE001 - one failed command must not take the program down
+                b.error(explain(name, e))
                 errors += 1
             self.out.notify(b)
         return errors
@@ -274,6 +301,9 @@ class Engine:
                 stats5.run_bootstrapped(self, fn, rest, block, boot)
             else:
                 fn(self, rest, block)
+            if not block.items:
+                block.text("Note", "No results: too few valid cases for this analysis. Check the chosen variables "
+                           "for missing values.")
             note = self.ds.weight_note()
             if note:
                 block.text("Weight", note)

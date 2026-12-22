@@ -15,6 +15,16 @@ On macOS or Linux use `.venv/bin/pip` and `.venv/bin/python`.
 On Windows, `register_sav.ps1` associates `.sav`, `.zsav` and `.por` files with the source
 checkout for the current user. Run `register_sav.ps1 -Remove` to undo it.
 
+## Tests
+
+```
+python tests/test_data_entry.py     # typing, pasting, dates, file formats
+python tests/test_grid.py           # the data sheet, with real keys and clicks: leave the computer alone for 20 seconds
+python tests/test_menus.py sample   # every menu command; also: empty, typed, awkward (sample:1/2 runs half)
+```
+
+They use made-up data only.
+
 ## Build the installers
 
 Each installer is built on its own system (PyInstaller cannot cross-compile). Install the build

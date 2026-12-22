@@ -16,6 +16,7 @@ from .expr import Evaluator, ExprError, tokenize
 from .stats import T, conf_level, f, fi, fp, pct
 from .stats2 import _kw, _save_var, _store
 from .syntax import SyntaxError_, sub_dict, tokens
+from .data import exp as safe_exp
 
 
 def _body(d, key):
@@ -906,7 +907,7 @@ def _r2_cdf(x, rho2, u, v):
     logw = (w / 2) * math.log(1 - rho2)
     while True:
         lc = special.gammaln(w / 2 + k) - special.gammaln(w / 2) - special.gammaln(k + 1) + k * math.log(rho2) + logw
-        term = math.exp(lc) * special.betainc(u / 2 + k, v / 2, x)
+        term = safe_exp(lc) * special.betainc(u / 2 + k, v / 2, x)
         tot += term
         k += 1
         if (k > 20 and term < 1e-14) or k > 20000:
