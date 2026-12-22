@@ -1072,8 +1072,8 @@ class Drawing:
             c = np.polyfit(x, y, deg)
             gy, res = np.polyval(c, gx), y - np.polyval(c, x)
             r2 = 1 - (res @ res) / ((y - y.mean()) @ (y - y.mean())) if np.ptp(y) else float("nan")
-            sign = lambda v: f"{'−' if v < 0 else '+'} {abs(v):.3g}"  # noqa: E731
-            self.note.append(f"{tag}y = {c[-1]:.3g} {sign(c[-2])}x" + (f" {sign(c[0])}x²" if deg == 2 else "") + f",  R² = {r2:.3f}")
+            sign = lambda v: f"{'−' if v < 0 else '+'} {num(abs(v))}"  # noqa: E731
+            self.note.append(f"{tag}y = {num(c[-1])} {sign(c[-2])}x" + (f" {sign(c[0])}x²" if deg == 2 else "") + f",  R² = {r2:.3f}")
             if self.spec.get("band") and len(x) > deg + 2:
                 X, G = np.vander(x, deg + 1), np.vander(gx, deg + 1)
                 se = np.sqrt((res @ res) / (len(x) - deg - 1) * np.einsum("ij,jk,ik->i", G, np.linalg.pinv(X.T @ X), G))

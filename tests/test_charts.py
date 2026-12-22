@@ -229,6 +229,13 @@ def test_colours_and_hiding():
     assert colour(a, "Treatment D") == colour(b, "Treatment D")
 
 
+def test_fit_line_text():
+    x = np.arange(30.0)
+    s = {"type": "scatter", "groups": [("", x.tolist(), (12345.6 - .0789 * x).tolist())], "fit": "linear", "title": "Line", "xlabel": "x", "ylabel": "y"}
+    text = " ".join(t.get_text() for t in draw(s).texts)
+    assert "y = 12,346 \N{MINUS SIGN} 0.0789x" in text and "e+" not in text, text
+
+
 def test_no_data():
     for s in ({"type": "bar", "cats": [], "series": []}, {"type": "hist", "values": [None, float("nan")]}, {"type": "scatter", "groups": []},
               {"type": "pie", "cats": ["a"], "series": [("n", [0])]}, {"type": "box", "groups": [("a", [])]}):
