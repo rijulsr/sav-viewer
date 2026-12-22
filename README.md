@@ -19,6 +19,8 @@ Everything runs on your own computer; the program makes no network connections.
   and more. [ALGORITHMS_COVERAGE.md](ALGORITHMS_COVERAGE.md) lists every procedure and its known
   differences.
 - **Output Viewer** with tables and charts; export to HTML, Word, Excel, PDF or text.
+- **Interactive charts**: point at a bar or dot for its values, drag to zoom, click the legend to hide a group,
+  double-click a dot to go to its case, and choose *Edit chart* for colours, labels, axes, order, fit lines and more.
 - **Syntax Editor** to run and save command files (`.sps`).
 
 ## Download and install

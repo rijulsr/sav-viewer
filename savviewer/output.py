@@ -22,6 +22,7 @@ class Item:
     text: str = ""
     spec: dict = None
     hidden_rows: set = field(default_factory=set)
+    data: tuple = None             # the data it was made from: (weak reference, version)
 
     def visible_rows(self):
         return [r for i, r in enumerate(self.rows) if i not in self.hidden_rows]
@@ -103,11 +104,16 @@ class OutputDoc:
 
 
 # ---------------------------------------------------------------- exporters
-def _png(spec, dpi=110):
+def _png(spec, dpi=200):
+    return _picture(spec, dpi)[0]
+
+
+def _picture(spec, dpi=200):
+    """PNG data and the size of the chart in inches."""
     fig = charts.render(spec)
     buf = io.BytesIO()
     fig.savefig(buf, format="png", dpi=dpi)
-    return buf.getvalue()
+    return buf.getvalue(), fig.get_figwidth(), fig.get_figheight()
 
 
 def export_html(doc, path, include_log=True):
@@ -147,8 +153,9 @@ def _html_item(it):
         h += [f"<div class='fn'>{e(f)}</div>" for f in it.footnotes]
         return "".join(h)
     if it.kind == "chart":
-        data = base64.b64encode(_png(it.spec)).decode()
-        return f"<h3>{e(it.title)}</h3><img src='data:image/png;base64,{data}' width='620'>"
+        png, w, _h = _picture(it.spec)
+        data = base64.b64encode(png).decode()
+        return f"<p><img src='data:image/png;base64,{data}' alt='{e(it.title, quote=True)}' style='width:{w * 96:.0f}px;max-width:100%'></p>"
     if it.kind == "error":
         return f"<p class='err'>{e(it.text)}</p>"
     return f"<h3>{e(it.title)}</h3><pre>{e(it.text)}</pre>"
@@ -198,7 +205,8 @@ def export_word(doc, path, include_log=False):
                 for fn in it.footnotes:
                     d.add_paragraph(fn).runs[0].italic = True
             elif it.kind == "chart":
-                d.add_picture(io.BytesIO(_png(it.spec, dpi=150)), width=Inches(6))
+                png, w, h = _picture(it.spec)
+                d.add_picture(io.BytesIO(png), width=Inches(w * min(1, 6 / w, 8.5 / h)))
             else:
                 d.add_paragraph(it.text)
     d.save(path)
@@ -234,9 +242,11 @@ def export_excel(doc, path):
                     r += 1
                 r += 1
             elif it.kind == "chart":
-                img = XLImage(io.BytesIO(_png(it.spec)))
+                png, w, h = _picture(it.spec)
+                img = XLImage(io.BytesIO(png))
+                img.width, img.height = w * 96, h * 96
                 ws.add_image(img, f"A{r}")
-                r += 24
+                r += int(h * 96 / 20) + 3
             else:
                 ws.cell(r, 1, it.text)
                 r += 2
@@ -252,8 +262,7 @@ def export_pdf(doc, path):
         for b in doc.blocks:
             for it in b.items:
                 if it.kind == "chart":
-                    fig = charts.render(it.spec, size=(8.27, 5.5))
-                    fig.suptitle(b.name, fontsize=9, x=0.01, ha="left")
+                    fig = charts.render(it.spec, size=(8.27, 5.5), block=b.name)
                     pdf.savefig(fig)
                 elif it.kind == "table":
                     rows = it.visible_rows()

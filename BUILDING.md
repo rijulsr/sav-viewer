@@ -20,6 +20,8 @@ checkout for the current user. Run `register_sav.ps1 -Remove` to undo it.
 ```
 python tests/test_data_entry.py     # typing, pasting, dates, file formats
 python tests/test_grid.py           # the data sheet, with real keys and clicks: leave the computer alone for 20 seconds
+python tests/test_charts.py         # every chart type and option: no overlapping labels (options 1/4 runs a quarter)
+python tests/test_chartview.py      # pointer, zoom, menu and editor of charts in the Output window
 python tests/test_menus.py sample   # every menu command; also: empty, typed, awkward (sample:1/2 runs half)
 ```
 

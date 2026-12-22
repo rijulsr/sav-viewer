@@ -3,6 +3,7 @@ the dispatcher. Every dialog builds syntax and runs it through Engine.run()."""
 
 import re
 import traceback
+import weakref
 from pathlib import Path
 
 import numpy as np
@@ -208,6 +209,7 @@ class Engine:
                 errors += 1
                 continue
             b = self.out.new_block(name.title(), cmd + ".")
+            made_from = None if self.ds is None else (weakref.ref(self.ds), self.ds.version)
             try:
                 handler(rest, b)
             except Stopped:
@@ -217,6 +219,8 @@ class Engine:
             except Exception as e:  # noqa: BLE001 - one failed command must not take the program down
                 b.error(explain(name, e))
                 errors += 1
+            for it in b.items:
+                it.data = made_from         # the points of a chart lead back to these data
             self.out.notify(b)
         return errors
 

@@ -349,7 +349,7 @@ def examine(eng, rest, b):
                 parts = [(ds.value_label(fac, lv), g.loc[ds.clean(fac, g) == lv]) for lv in levels(ds, fac, g)]
             else:
                 parts = [("", g)]
-            box_groups = []
+            box_groups, box_cases = [], []
             for k, (lvname, sub) in enumerate(parts):
                 x = ds.numeric(dep, sub)
                 N, nv = len(x), int(x.notna().sum())
@@ -358,6 +358,7 @@ def examine(eng, rest, b):
                                    pct(100 * (N - nv) / N) + "%" if N else "", fi(N), "100.0%"])
                 xs = x.dropna().to_numpy()
                 box_groups.append((lvname or lab, xs.tolist()))
+                box_cases.append(case_numbers(sub.loc[x.notna()]))
                 if show_desc:
                     s = describe(xs)
                     if nv:
@@ -396,7 +397,7 @@ def examine(eng, rest, b):
                              "title": T(f"Histogram of {lab}" + (f" ({lvname})" if fac else ""), desc),
                              "xlabel": lab})
             if "BOXPLOT" in plots:
-                b.chart({"type": "box", "groups": box_groups, "title": T(lab, desc),
+                b.chart({"type": "box", "groups": box_groups, "cases": box_cases, "title": T(lab, desc),
                          "xlabel": ds.var_label(fac) if fac else "", "ylabel": lab})
         fstub = [ds.var_label(fac)] if fac else []
         b.table(T("Case Processing Summary", desc),
@@ -1535,6 +1536,11 @@ def _np_friedman(eng, ds, body, b):
 AGG = {"MEAN": "mean", "MEDIAN": "median", "SUM": "sum", "MIN": "min", "MAX": "max"}
 
 
+def case_numbers(rows):
+    """Case numbers as shown in the Data View (weighted analyses repeat cases)."""
+    return [int(i) + 1 for i in (rows["__row__"] if "__row__" in rows else rows.index)]
+
+
 def _agg_spec(eng, spec):
     m = re.match(r"^\s*(COUNT|PCT|N|(MEAN|MEDIAN|SUM|MIN|MAX)\s*\(\s*([^)]+?)\s*\))\s+BY\s+(\S+)"
                  r"(?:\s+BY\s+(\S+))?\s*$", spec, re.I)
@@ -1602,7 +1608,8 @@ def graph(eng, rest, b):
                 dflt = f"{_ylabel(ds, func, yvar)} by {ds.var_label(x)}" + (f" by {ds.var_label(grp)}" if grp else "")
                 spec = {"type": typ, "cats": cats, "series": series, "xlabel": ds.var_label(x),
                         "ylabel": _ylabel(ds, func, yvar), "title": title or dflt,
-                        "legend_title": ds.var_label(grp) if grp else None}
+                        "legend_title": ds.var_label(grp) if grp else None,
+                        "stacked": "stack" if typ == "bar" and "STACK" in opt and grp else None}
             elif name == "HISTOGRAM":
                 v = eng.var(body.strip().split()[0])
                 spec = {"type": "hist", "values": ds.numeric(v, g).dropna().tolist(),
@@ -1618,15 +1625,17 @@ def graph(eng, rest, b):
                 grp = eng.var(t[ups.index("BY") + 1]) if "BY" in ups else None
                 xs, ys = ds.numeric(xv, g), ds.numeric(yv, g)
                 ok = xs.notna() & ys.notna()
-                groups = []
+                groups, cases = [], []
                 if grp:
                     gs = ds.clean(grp, g)
                     for lv in levels(ds, grp, g.loc[ok]):
                         sel = ok & (gs == lv)
                         groups.append((ds.value_label(grp, lv), xs[sel].tolist(), ys[sel].tolist()))
+                        cases.append(case_numbers(g.loc[sel]))
                 else:
                     groups.append(("", xs[ok].tolist(), ys[ok].tolist()))
-                spec = {"type": "scatter", "groups": groups, "fit": fit, "xlabel": ds.var_label(xv),
+                    cases.append(case_numbers(g.loc[ok]))
+                spec = {"type": "scatter", "groups": groups, "cases": cases, "fit": fit, "xlabel": ds.var_label(xv),
                         "ylabel": ds.var_label(yv), "legend_title": ds.var_label(grp) if grp else None,
                         "title": title or f"{ds.var_label(yv)} by {ds.var_label(xv)}"}
             elif name == "ERRORBAR":
@@ -1656,12 +1665,12 @@ def graph(eng, rest, b):
                 if xs:
                     xv = eng.var(xs[0])
                     xx = ds.clean(xv, g)
-                    groups = [(ds.value_label(xv, lv), y[(xx == lv) & y.notna()].tolist())
-                              for lv in levels(ds, xv, g)]
+                    parts = [(ds.value_label(xv, lv), (xx == lv) & y.notna()) for lv in levels(ds, xv, g)]
                 else:
-                    xv, groups = None, [(ds.var_label(yv), y.dropna().tolist())]
-                spec = {"type": "box", "groups": groups, "xlabel": ds.var_label(xv) if xv else "",
-                        "ylabel": ds.var_label(yv), "title": title or ds.var_label(yv)}
+                    xv, parts = None, [(ds.var_label(yv), y.notna())]
+                groups = [(nm, y[sel].tolist()) for nm, sel in parts]
+                spec = {"type": "box", "groups": groups, "cases": [case_numbers(g.loc[sel]) for _, sel in parts],
+                        "xlabel": ds.var_label(xv) if xv else "", "ylabel": ds.var_label(yv), "title": title or ds.var_label(yv)}
             else:
                 raise SyntaxError_(f"Unsupported chart type: {name}")
             if desc:

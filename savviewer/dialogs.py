@@ -672,15 +672,15 @@ def chart_builder(app, preset_type=None):
                 return f"{stat}({y})"
             return "PCT" if stat == "PERCENT" else "COUNT"
 
-        if t in ("Bar", "Clustered bar", "Line", "Pie"):
+        if t in ("Bar", "Clustered bar", "Stacked bar", "Line", "Pie"):
             if not x:
                 raise ValueError("Choose an X-axis (category) variable.")
-            if t == "Clustered bar" and not g:
-                raise ValueError("A clustered bar chart needs a Group/cluster variable.")
+            if t in ("Clustered bar", "Stacked bar") and not g:
+                raise ValueError(f"A {t.lower()} chart needs a Group/cluster variable.")
             if t == "Pie":
                 return f"GRAPH\n  /PIE={func()} BY {x}{title}."
             kind = "BAR" if "bar" in t.lower() else "LINE"
-            mode = ("GROUPED" if kind == "BAR" else "MULTIPLE") if g else "SIMPLE"
+            mode = ("STACK" if t == "Stacked bar" else "GROUPED" if kind == "BAR" else "MULTIPLE") if g else "SIMPLE"
             return f"GRAPH\n  /{kind}({mode})={func()} BY {x}" + (f" BY {g}" if g else "") + f"{title}."
         if t == "Histogram":
             var = x or y
@@ -715,59 +715,8 @@ def chart_builder(app, preset_type=None):
                 ("entry", "title", "Title:", "", 40),
                 ("check", "normal", "Normal curve (histogram)", False),
                 ("check", "fit", "Fit line (scatter)", False),
-                ("note", "Tip: right-click or double-click a chart in the Output Viewer to edit its "
-                         "titles, colours and data labels.")], build, presets)
-
-
-class ChartEditor(tk.Toplevel):
-    def __init__(self, parent, spec, on_apply):
-        super().__init__(parent)
-        self.title("Chart Editor")
-        self.transient(parent)
-        self.spec, self.on_apply = spec, on_apply
-        fr = ttk.Frame(self, padding=10)
-        fr.pack(fill="both", expand=True)
-        self.v = {}
-        rows = [("title", "Title"), ("xlabel", "X-axis label"), ("ylabel", "Y-axis label")]
-        for i, (k, lab) in enumerate(rows):
-            ttk.Label(fr, text=lab + ":").grid(row=i, column=0, sticky="w", pady=2)
-            self.v[k] = tk.StringVar(value=spec.get(k) or "")
-            ttk.Entry(fr, textvariable=self.v[k], width=50).grid(row=i, column=1, sticky="we", pady=2)
-        r = len(rows)
-        ttk.Label(fr, text="Colour:").grid(row=r, column=0, sticky="w")
-        inv = {c: n for n, c in charts.COLORS.items()}
-        self.v["color"] = tk.StringVar(value=inv.get(spec.get("color"), "Blue"))
-        ttk.Combobox(fr, textvariable=self.v["color"], values=list(charts.COLORS), state="readonly",
-                     width=12).grid(row=r, column=1, sticky="w")
-        checks = [("grid", "Grid lines"), ("data_labels", "Data value labels")]
-        if spec["type"] == "hist":
-            checks.append(("normal", "Normal curve"))
-            ttk.Label(fr, text="Number of bins (blank = auto):").grid(row=r + 1, column=0, sticky="w")
-            self.v["bins"] = tk.StringVar(value=str(spec.get("bins") or ""))
-            ttk.Entry(fr, textvariable=self.v["bins"], width=6).grid(row=r + 1, column=1, sticky="w")
-        if spec["type"] == "scatter":
-            checks.append(("fit", "Fit line"))
-        cf = ttk.Frame(fr)
-        cf.grid(row=r + 2, column=0, columnspan=2, sticky="w", pady=6)
-        for k, lab in checks:
-            self.v[k] = tk.BooleanVar(value=bool(spec.get(k)))
-            ttk.Checkbutton(cf, text=lab, variable=self.v[k]).pack(side="left", padx=(0, 10))
-        bf = ttk.Frame(fr)
-        bf.grid(row=r + 3, column=0, columnspan=2, sticky="w")
-        ttk.Button(bf, text="Apply", command=self.apply).pack(side="left", padx=3)
-        ttk.Button(bf, text="OK", command=lambda: (self.apply(), self.destroy())).pack(side="left", padx=3)
-        ttk.Button(bf, text="Cancel", command=self.destroy).pack(side="left", padx=3)
-
-    def apply(self):
-        for k, var in self.v.items():
-            val = var.get()
-            if k == "color":
-                self.spec["color"] = charts.COLORS.get(val)
-            elif k == "bins":
-                self.spec["bins"] = int(val) if val.strip().isdigit() else None
-            else:
-                self.spec[k] = val
-        self.on_apply()
+                ("note", "Tip: in the Output window, point at a chart to see its values, right-click it for quick "
+                         "changes, or choose Edit chart for titles, colours, axes and more.")], build, presets)
 
 
 # ======================================================================== Transform

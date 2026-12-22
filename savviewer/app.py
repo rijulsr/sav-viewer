@@ -12,6 +12,7 @@ from tkinter import font as tkfont
 import numpy as np
 import pandas as pd
 
+from . import charts
 from . import dialogs as D
 from . import dialogs2 as D2
 from . import dialogs3 as D3
@@ -89,6 +90,7 @@ class App(tk.Tk):
             src = SETTINGS if SETTINGS.exists() else _OLD_SETTINGS
             s = json.loads(src.read_text(encoding="utf-8"))
             OPTIONS.update(s.get("options", {}))
+            charts.STYLE.update({k: v for k, v in s.get("charts", {}).items() if k in charts.STYLE_KEYS})
             self.recent = [p for p in s.get("recent", []) if Path(p).exists()][:8]
         except (OSError, ValueError):
             pass
@@ -96,7 +98,7 @@ class App(tk.Tk):
     def save_settings(self):
         try:
             SETTINGS.parent.mkdir(parents=True, exist_ok=True)
-            SETTINGS.write_text(json.dumps({"options": OPTIONS, "recent": self.recent}, indent=1),
+            SETTINGS.write_text(json.dumps({"options": OPTIONS, "recent": self.recent, "charts": charts.STYLE}, indent=1),
                                 encoding="utf-8")
         except OSError:
             pass
@@ -903,7 +905,7 @@ def _selftest():
     import tempfile
     import traceback
 
-    from . import charts
+    from .chartview import ChartEditor, ChartView
     from .output import export_excel, export_html, export_pdf, export_word
     log = None
     if sys.stdout is None:  # windowed build: no console, so report to a log file instead
@@ -937,6 +939,14 @@ def _selftest():
         app.data_grid.model.commit(1, 1, "text")
         app.update()
         assert app.ds.df.shape == (2, 2) and app.data_grid.cv.find_all(), "data grid"
+        view = ChartView(tk.Toplevel(app), {"type": "bar", "cats": ["One", "Two"], "series": [("a", [1, 2]), ("b", [3, 1])], "title": "Test"})
+        view.pack()
+        app.update()
+        view.toggle("a")
+        view.widget.event_generate("<Motion>", x=view.photo.width() // 2, y=view.photo.height() // 2)
+        ChartEditor(app, view.spec, lambda: None).update()
+        assert view.photo.width() > 300 and view.spec["hidden"] == ["a"], "chart window"
+        assert not charts.failures, f"charts: {charts.failures}"
         app.destroy()
         print("selftest ok")
         return 0

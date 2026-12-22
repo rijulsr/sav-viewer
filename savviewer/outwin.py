@@ -1,14 +1,14 @@
 """Output Viewer (outline + tables + charts, pivot/edit, export) and Syntax Editor."""
 
+import copy
 import re
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
 from tkinter import font as tkfont
 
-from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
-
-from . import charts, output
+from . import output
+from .chartview import ChartEditor, ChartView
 from .platform_ui import MONO, UI, accel_variants, bind_right_click, bind_wheel, ui_scale
 from .syntax import split_commands
 
@@ -241,35 +241,44 @@ class OutputWindow(tk.Toplevel):
         self.clipboard_append(it.title + "\n" + "\n".join(lines))
 
     def _fill_chart(self, fr, it, block):
-        fig = charts.render(it.spec)
-        cv = FigureCanvasTkAgg(fig, master=fr)
-        cv.draw()
-        w = cv.get_tk_widget()
-        w.pack(anchor="w")
-        menu = tk.Menu(self, tearoff=0)
-        menu.add_command(label="Edit chart…", command=lambda: self._edit_chart(it, fr, block))
-        menu.add_command(label="Save image as…", command=lambda: self._save_png(it))
-        menu.add_separator()
-        menu.add_command(label="Delete chart", command=lambda: self._delete_item(it, fr, block))
-        bind_right_click(w, lambda e: menu.tk_popup(e.x_root, e.y_root))
-        w.bind("<Double-1>", lambda e: self._edit_chart(it, fr, block))
+        if not hasattr(it, "original"):
+            it.original = copy.deepcopy(it.spec)
+        view = ChartView(fr, it.spec, on_change=lambda: self._retitle_node(it), on_case=lambda case: self._show_case(it, case),
+                         on_edit=lambda part=None: self._edit_chart(it, view, part),
+                         commands=[("Delete chart", lambda: self._delete_item(it, fr, block))])
+        view.pack(anchor="w", fill="x")
 
-    def _edit_chart(self, it, fr, block):
-        from .dialogs import ChartEditor
-        ChartEditor(self, it.spec, lambda: (self._fill(fr, it, block), self._retitle_node(it)))
+    def _edit_chart(self, it, view, part=None):
+        def done():
+            if view.winfo_exists():
+                view.redraw()
+                self._retitle_node(it)
+            else:                           # the output was drawn again in the meantime
+                self.rebuild()
+        self.editor = ChartEditor(self, it.spec, done, it.original, part)
+
+    def _show_case(self, it, case):
+        """From a point in a chart to its row in the data."""
+        ds, version = it.data
+        if ds() is not self.app.ds:
+            messagebox.showinfo("Go to case", "This chart was made from other data than the data that are open now.", parent=self)
+            return
+        if version != ds().version:
+            if case > len(ds().df):
+                messagebox.showinfo("Go to case", f"There is no case {case} any more: the data have changed since this chart was made.",
+                                    parent=self)
+                return
+            if not messagebox.askokcancel("Go to case", "The data have changed since this chart was made, so another case may now be "
+                                          f"number {case}. Go there anyway?", parent=self):
+                return
+        self.app.lift_main()
+        self.app.show_case(case - 1)
 
     def _retitle_node(self, it):
         it.title = it.spec.get("title") or it.title
         node = self.node_of_item.get(id(it))
         if node:
             self.outline.item(node, text=it.title)
-
-    def _save_png(self, it):
-        p = filedialog.asksaveasfilename(parent=self, defaultextension=".png",
-                                         filetypes=[("PNG image", "*.png"), ("SVG", "*.svg"),
-                                                    ("PDF", "*.pdf")])
-        if p:
-            charts.render(it.spec).savefig(p, dpi=150)
 
     def _delete_item(self, it, fr, block):
         if it in block.items:

@@ -62,6 +62,73 @@ def bind_right_click(widget, fn):
         widget.bind("<Control-Button-1>", fn)
 
 
+def copy_picture(png):
+    """Puts a PNG picture on the clipboard. False if this system offers no way to do that."""
+    import shutil
+    import subprocess
+    import tempfile
+    if IS_WIN:
+        return _copy_picture_windows(png)
+    if IS_MAC:
+        with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as f:
+            f.write(png)
+        try:
+            return subprocess.run(["osascript", "-e", f'set the clipboard to (read (POSIX file "{f.name}") as «class PNGf»)'],
+                                  capture_output=True, timeout=20).returncode == 0
+        except (OSError, subprocess.TimeoutExpired):
+            return False
+        finally:
+            Path(f.name).unlink(missing_ok=True)
+    for tool in (["wl-copy", "--type", "image/png"], ["xclip", "-selection", "clipboard", "-t", "image/png"]):
+        if shutil.which(tool[0]):
+            try:
+                # the tool stays in the background to serve the picture, so its output must not be waited for
+                subprocess.run(tool, input=png, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20, check=True)
+                return True
+            except (OSError, subprocess.SubprocessError):
+                continue
+    return False
+
+
+def _copy_picture_windows(png):
+    import ctypes
+    import io
+    import time
+    from ctypes import wintypes
+
+    from PIL import Image
+    buf = io.BytesIO()
+    Image.open(io.BytesIO(png)).convert("RGB").save(buf, "BMP")
+    u, k = ctypes.WinDLL("user32", use_last_error=True), ctypes.WinDLL("kernel32", use_last_error=True)
+    k.GlobalAlloc.restype, k.GlobalAlloc.argtypes = ctypes.c_void_p, [wintypes.UINT, ctypes.c_size_t]
+    k.GlobalLock.restype, k.GlobalLock.argtypes = ctypes.c_void_p, [ctypes.c_void_p]
+    k.GlobalUnlock.argtypes = k.GlobalFree.argtypes = [ctypes.c_void_p]
+    u.SetClipboardData.restype, u.SetClipboardData.argtypes = ctypes.c_void_p, [wintypes.UINT, ctypes.c_void_p]
+    u.OpenClipboard.argtypes = [ctypes.c_void_p]
+    for _ in range(10):                 # another program may be using the clipboard for a moment
+        if u.OpenClipboard(None):
+            break
+        time.sleep(0.05)
+    else:
+        return False
+    try:
+        u.EmptyClipboard()
+        done = False
+        for fmt, data in ((8, buf.getvalue()[14:]), (u.RegisterClipboardFormatW("PNG"), png)):      # 8 = CF_DIB
+            h = k.GlobalAlloc(2, len(data))
+            if not h:
+                continue
+            ctypes.memmove(k.GlobalLock(h), data, len(data))
+            k.GlobalUnlock(h)
+            if u.SetClipboardData(fmt, h):
+                done = True
+            else:
+                k.GlobalFree(h)
+        return done
+    finally:
+        u.CloseClipboard()
+
+
 def bind_wheel(widget, fn):
     """Call fn(steps, horizontal, event) for wheel and touchpad scrolling on every platform.
     Windows sends multiples of 120 (less from touchpads), macOS small line counts, X11 buttons 4 and 5."""
